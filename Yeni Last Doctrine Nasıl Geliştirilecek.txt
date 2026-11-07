@@ -1,0 +1,8 @@
+Steamdeki Geoplanetical oyunu herhangi bir oyun motoru ile geliştirilmemesine rağmen çok iyi duruyor. Aşağıdaki teknolojiler ile geliştirildi. https://store.steampowered.com/app/940230/Geoplanetical/
+
+Three.js: Used to render the interactive, 3D live globe and detailed map visuals.
+Electron: Used as the desktop application framework to run the game as a PC application.
+
+Oyunu yaparken direkt gdd'yi ve yapılacaklar listesini verip adım adım oyunu claude'ye yaptırtma. Yapılacaklar listesi oluşturmana gerek yok. Sadece bir gdd olsun ve onu da sadece sen oku ve oyunun istediğin kısmını kısaca anlatıp claude'ye yaptırt.
+
+Yeni Last Doctrine Nasıl Geliştirilecek Örnek Prototipini "3D dünya yap", "gerçek ülke sınırlarını çiz" gibi çok basit promptlarla  yani detay vermeden oluşturmama rağmen çok iyi bir sonuç çıkarttı. Benim aklıma gelmeyecek ama gerçekten de kaliteyi artırıcı şeyler de ekledi. Bu çalışma yöntemi ile hem az token harcamış oldum hem daha az uğraştım hem de çok daha kısa bir sürede çok daha iyi bir sonuç aldım.
