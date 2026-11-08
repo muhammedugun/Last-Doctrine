@@ -61,15 +61,15 @@ Eyalet zafer puanları  sabittir  ve oyun boyunca değişmez:  ana eyalet 5, yan
 
 Ülkenin toplam zafer puanı, sahip olduğu eyaletlerin zafer puanlarının toplamıdır. Bir eyalet el değiştirirse puanı da el değiştirir.
 
-### 4.4 Eyalet Fethi ve Ülkenin Yok Olması
+### 4.4 Eyalet Fethi ve Ülkenin Yok Olması [YAPILDI]
 
-  Oyuncu  tek bir ülkeyi  yönetir. [YAPILDI]
-  Oyuncunun fethettiği eyalet,  oyuncunun ülkesinin bir parçası  olur. [YAPILDI]
-  Bir ülkenin  tüm eyaletleri ele geçirilirse o ülke tamamen yok olur.  [YAPILDI]
-  Oyuncu tüm eyaletlerini kaybederse oyunu kaybeder. [YAPILDI]
+
+  Oyuncu  tek bir ülkeyi  yönetir. 
+  Oyuncunun fethettiği eyalet,  oyuncunun ülkesinin bir parçası  olur.
+  Bir ülkenin  tüm eyaletleri ele geçirilirse o ülke tamamen yok olur.
+  Oyuncu tüm eyaletlerini kaybederse oyunu kaybeder.
 
  Fethedilen eyaletteki binalar:  Bir eyalet fethedilince içindeki  tamamlanmış binalar seviyeleriyle birlikte olduğu gibi kalır  ve fetheden ülkenin kontrolüne geçer. Bina yıkılmaz, hasar görmez, seviyesi düşmez. (Henüz tamamlanmamış inşaatlar ve üretimler bunun dışındadır, bkz. 4.6.)
-
   Bina, yeni sahibinin sistemine göre çalışır: üretim kaynakları yeni sahibe akar, birim üreten binalar (Kışla vb.) yeni sahibin  araştırdığı birimleri ve doktrinini  üretir.
   Fetih sonrası eyalet, geçici bir  verim cezasına  tabi olur (bkz. 4.5).
   Bina sayısı yalnızca eyaletin slot sayısıyla sınırlıdır (ana eyalet 5, yan eyalet 2), ülke genelinde bina sınırı yoktur. Bu yüzden fetih, eyalet başına "aynı binadan 1 tane" kuralını bozmaz.
@@ -78,7 +78,6 @@ Eyalet zafer puanları  sabittir  ve oyun boyunca değişmez:  ana eyalet 5, yan
  Eyalette sayılma :  Bir kara birliğinin bir eyalette sayılması için tam olarak  eyalet merkezinde  bulunması gerekir. Rota çizgisi üzerinde eyalet sınırı içinde ama merkezin dışında duran birlik o eyalette sayılmaz: ne ele geçirme sayacını başlatır ne de ele geçirmeyi engeller. Aşağıdaki kurallarda "eyalette" ve "eyaletin içinde" bu anlama gelir.
 
 \ \ Ele geçirme kuralı
-
 1. Ele geçirme yalnızca  savaş halindeki  ülkenin eyaletine yapılabilir.
 2. Eyalet merkezinde  düşman kara birliği kalmamış  olmalıdır. Hava ve deniz birimleri ne eyalet ele geçirebilir ne de ele geçirmeyi engelleyebilir.
 3. Saldıran ülkenin en az bir  kara birliği  eyaletin  merkezinde  bulunursa  ele geçirme sayacı  işlemeye başlar.
@@ -95,7 +94,7 @@ Eyalet zafer puanları  sabittir  ve oyun boyunca değişmez:  ana eyalet 5, yan
 
 Süreler veride iki ayrı sabit değer olarak tutulur (ana eyalet süresi, yan eyalet süresi), böylece dengeleme sırasında kolayca değiştirilebilir. Süre, saldıran birlik sayısından bağımsızdır.
 
-### 4.5 Fetih Sonrası Verim Cezası 
+### 4.5 Fetih Sonrası Verim Cezası [YAPILDI]
 
 Bir eyalet el değiştirdiğinde (fethedildiğinde) eyalet  geçici bir verim cezasına  tabi olur. Amaç, fethedilen eyaletin hemen tam verimle çalışarak kartopu etkisi yaratmasını önlemektir.
 
@@ -124,7 +123,7 @@ Bir eyalet el değiştirdiğinde (fethedildiğinde) eyalet  geçici bir verim ce
   Ceza yalnızca  fethedilen eyalete  uygulanır, ülkenin geri kalanını etkilemez.
   Ceza süresi (5 gün), başlangıç değeri (%50) ve günlük azalma (10 puan) veride tek bir yapıda tutulur, dengeleme sırasında ayarlanır.
 
-### 4.6 Fetihte Devam Eden Üretim ve İnşaatın İptali 
+### 4.6 Fetihte Devam Eden Üretim ve İnşaatın İptali [YAPILDI]
 
 Bir eyalet fethedildiği anda o eyalette  devam eden her şey iptal olur :
 
