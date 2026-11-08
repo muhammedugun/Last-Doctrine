@@ -12,7 +12,7 @@
    Reliability (9.2): every country has a rating 0..1 (start 0.8). -0.3 for declaring war on an ally, -0.1 each time DIP.aidDays pass without assisting an ally that is
    at war (the player's allies fight on the player's side, so they are "at war" while the player is). Assistance = Aid gift, or an own non-naval unit standing in the ally's
    territory. +0.02 per game month (calendar month of the game date), max 1. Reliability is the first factor of the persuasion formula (see "relationship score and diplomatic persuasion" below; offers are judged in dpOffer, 13-screens.js). */
-var DIP={relStart:.8,warOnAlly:.3,noAid:.1,recover:.02,aidDays:30,aidRelPer:200,aidRelMax:10,stepKm:6};
+var DIP={relStart:.4,warOnAlly:.3,noAid:.1,recover:.02,aidDays:30,aidRelPer:200,aidRelMax:10,stepKm:6};
 var RELIAB={},AIDT={},DUTY={},dipMon=null,dipHr=-1;
 function reliab(ci){var v=RELIAB[ci];return v===undefined?DIP.relStart:v;}
 function reliAdd(ci,d){RELIAB[ci]=Math.max(0,Math.min(1,Math.round((reliab(ci)+d)*1e4)/1e4));}

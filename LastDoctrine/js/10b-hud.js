@@ -41,6 +41,7 @@ function workOf(r,dyn,pre){
   return lines;
 }
 /* ---------- bottom province panel ---------- */
+var provHeld=false;   /* pointer held on the panel: do not rebuild its buttons mid-click */
 function renderProv(force){
   var r=selIdx;
   if(phase!=='play'||me<0||r<0){provEl.hidden=true;return;}
@@ -56,7 +57,7 @@ function renderProv(force){
   function ir(a,b){return '<div class="ir"><span>'+a+'</span><b>'+b+'</b></div>';}
   var info=ir(TX('Zafer puanı','Victory points'),seen?pv.vp:unk)+ir(TX('Nüfus','Population'),seen?fmtPop(provPop(r)):unk)
     +(own?ir(TX('Vergi','Tax'),'+'+f1(provTax(r,ci))+TX('/sa','/h'))+ir(TX('Bina slotu','Building slots'),usedSlots(pv)+' / '+pv.slots):ir(TX('Bina slotu','Building slots'),seen?pv.slots:unk))
-    +ir(TX('Ele geçirme','Capture'),seen?(pv.capT?Math.floor(pv.capT.h)+' / ':'')+capTime(r)+TX(' sa',' h'):unk)+ir(TX('Kıyı','Coast'),seen?(COASTAL[r]?TX('Evet','Yes'):TX('Hayır','No')):unk);
+    +ir(TX('Ele geçirme','Capture'),seen?(pv.capT?Math.floor(pv.capT.h)+' / ':'')+capTime(r)+TX(' sa',' h'):unk)+(seen&&pv.capT?'<div class="pb capbar'+(isAlly(pv.capT.by)?'':' foe')+'"><u style="width:'+Math.min(100,Math.round(100*pv.capT.h/capTime(r)))+'%"></u></div>':'')+ir(TX('Kıyı','Coast'),seen?(COASTAL[r]?TX('Evet','Yes'):TX('Hayır','No')):unk);
   /* slots */
   var sl='';
   if(own){
@@ -75,13 +76,13 @@ function renderProv(force){
     var wk=workOf(r,dyn,'p');
     pr=wk.length?wk.map(function(x){return x.html;}).join(''):'<div class="dim">'+TX('Üretim ve inşaat yok','No production or construction')+'</div>';
     if(pv.pen)pr+='<div class="pr warn">'+TX('Fetih cezası: verim %','Conquest penalty: efficiency %')+Math.round(eff(r)*100)+'</div>';
-  }else pr='<div class="dim">'+TX('Bu eyalet senin değil.','This province is not yours.')+'</div>';
+  }else pr=dipPanelHtml(ci);
   var btn='<button type="button" class="manage'+(provOpen?' on':'')+'" data-toggle="1" aria-expanded="'+provOpen+'">'+(own?TX('Bina ve üretim','Buildings & production'):TX('Ticaret ve ilişki','Trade & relations'))+'</button>';
-  var html=[info,sl,pr,btn].join('\u0001'),changed=force||provSig!==html;
+  var html=[info,sl,pr,btn].join('\u0001'),changed=(force||provSig!==html)&&!(provHeld&&!force);
   if(changed){provSig=html;
     pInfo.innerHTML='<h3>'+TX('Eyalet','Province')+'</h3>'+info;
     pSlots.innerHTML='<h3>'+TX('Binalar','Buildings')+'</h3><div class="slots">'+sl+'</div>'+btn;
-    pProd.innerHTML='<h3>'+TX('Üretim','Production')+'</h3>'+pr;}
+    pProd.innerHTML='<h3>'+(own?TX('Üretim','Production'):TX('Diplomasi','Diplomacy'))+'</h3>'+pr;}
   applyDyn(provEl,dyn);
   provDrawer.hidden=!provOpen;
 }
@@ -111,7 +112,7 @@ function renderCities(force){
 citiesList.addEventListener('click',function(e){var t=e.target.closest('[data-r]');if(!t)return;var r=+t.getAttribute('data-r');choose(r);flyProv(r);});
 document.getElementById('citiesTab').addEventListener('click',function(){var on=!citiesEl.classList.contains('open');citiesEl.classList.toggle('open',on);document.body.classList.toggle('citiesOpen',on);this.setAttribute('aria-expanded',on);});
 /* ---------- map controls ---------- */
-function zoomBy(f){touch();fly={y:spin.rotation.y,x:pivot.rotation.x,z:Math.min(7,Math.max(1.10,camera.position.z*f))};}
+function zoomBy(f){touch();fly={y:spin.rotation.y,x:pivot.rotation.x,z:Math.min(ZMAX,Math.max(ZMIN,camera.position.z*f))};}
 document.getElementById('zIn').addEventListener('click',function(){zoomBy(1/1.45);this.blur();});
 document.getElementById('zOut').addEventListener('click',function(){zoomBy(1.45);this.blur();});
 document.getElementById('zFit').addEventListener('click',function(){if(phase==='play'&&me>=0)flyTo(me);this.blur();});

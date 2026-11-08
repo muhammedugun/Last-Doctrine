@@ -105,7 +105,13 @@ function groundClickTarget(m,cx,cy){
   var p=pickLL(cx,cy);if(!p)return{err:TX('Hedef gezegenin üzerinde olmalı.','The target must be on the planet.')};
   var q=pickLL(cx+ROUTE_PICK_PX,cy)||pickLL(cx-ROUTE_PICK_PX,cy),tol=q?kmBetween(p,q):150;
   var sn=routeSnap(p.lon,p.lat,Math.max(8,tol));
-  if(sn)return{sn:sn};
+  if(sn){
+    /* a click near a province centre targets the centre itself (capture only starts exactly on the centre) */
+    var cr=findRegion(sn.lon,sn.lat),E=RT.edges[sn.e],cands=[E.a,E.b];if(cr>=0&&cands.indexOf(cr)<0)cands.push(cr);
+    var bestC=-1,bdC=Math.max(tol*1.5,12);
+    cands.forEach(function(r){var d=Math.min(kmBetween(p,regAnchor(r)),kmBetween(sn,regAnchor(r)));if(d<=bdC){bdC=d;bestC=r;}});
+    if(bestC>=0){var a=regAnchor(bestC),cs=routeSnap(a.lon,a.lat,60);if(cs)return{sn:cs};}
+    return{sn:sn};}
   if(findRegion(p.lon,p.lat)<0){var ss=xpSeaTarget(p);if(ss)return{sn:ss};}
   return{err:TX('Kara birlikleri yalnızca rota çizgileri üzerinde hareket eder: bir rota çizgisinin üstüne (denizi geçmek için denize ya da karşı kıyıya) tıkla.','Land troops move only along route lines: click on a route line (or on the sea / the far coast to cross the sea).')};
 }

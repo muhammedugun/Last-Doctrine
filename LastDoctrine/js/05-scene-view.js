@@ -4,8 +4,9 @@ var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
 renderer.setClearColor(0x03050b,1);
 var scene=new THREE.Scene();
-var camera=new THREE.PerspectiveCamera(45,1,.05,200);
-camera.position.z=3.4;
+var ZMIN=1.025,ZMAX=3.0;
+var camera=new THREE.PerspectiveCamera(45,1,.005,200);
+camera.position.z=3.0;
 var SUN=new THREE.Vector3(1,.3,.7).normalize();
 
 var pivot=new THREE.Group();pivot.rotation.set(0,0,0);scene.add(pivot);

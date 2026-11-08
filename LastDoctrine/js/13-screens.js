@@ -84,9 +84,14 @@ var _qu=queueUnit;queueUnit=function(r,bid,uid){if(!rsUnlocked(uid))return false
 queueLv=function(o,uid){return Math.min(Math.max(o.l,1),MAX_LVL,rsLv(uid)||1);};   /* the troop level is also limited by the researched level */
 var rsM=scModal('research');
 rsM.b.addEventListener('click',function(e){var t=e.target.closest('[data-rs],[data-tab],[data-rc]');if(!t)return;if(t.hasAttribute('data-tab')){rsTab=t.getAttribute('data-tab');rsRender(true);}else if(t.hasAttribute('data-rc')){rsCancel(+t.getAttribute('data-rc'));}else{var k=t.getAttribute('data-rs').split(':');rsStart(k[0],+k[1]);}});
+/* BUG FIX: the open research window is re-rendered every 300 ms (money changes continuously), which replaced the buttons between mousedown and mouseup,
+   so the 'click' was lost and only the default tab seemed to work. Tabs now switch on pointerdown and re-rendering is frozen while the pointer is held. */
+var rsHeld=false;
+rsM.b.addEventListener('pointerdown',function(e){rsHeld=true;var t=e.target.closest('[data-tab]');if(t){rsTab=t.getAttribute('data-tab');rsRender(true);}});
+['pointerup','pointercancel'].forEach(function(n){window.addEventListener(n,function(){setTimeout(function(){rsHeld=false;},0);},true);});
 function scTabs(list,cur){return '<div class="tbs">'+list.map(function(c){return '<button type="button" data-tab="'+c.id+'" class="'+(c.id===cur?'on':'')+'">'+esc(c.n)+'</button>';}).join('')+'</div>';}
 function rsRender(force){
-  if(rsM.o.hidden)return;rsM.t.textContent=TX('Araştırma','Research');
+  if(rsM.o.hidden||(rsHeld&&!force))return;rsM.t.textContent=TX('Araştırma','Research');
   var S=rsSlots(),nn=nextNeed('research'),ref=Math.round(ECON.research.refund*100);
   var h='<div class="rsh"><span>'+TX('Para','Money')+': <b>'+fmtN(ECO.money)+'</b> · '+TX('Araştırma Puanı','Research Points')+': <b>'+fmtN(ECO.rp)+'</b></span><span>'+TX('Yuva','Slots')+': <b>'+RS.act.length+' / '+S+'</b>'+(nn?' <small>('+TX('sonraki: ','next: ')+nn+TX(' ana eyalet)',' main provinces)')+'</small>':' <small>('+TX('maksimum','maximum')+')</small>')+'</span></div><div class="rsw"><div class="rsmain">'+scTabs(UNIT_CLASSES,rsTab)+'<div class="rsg">';
   UNITS.filter(function(u){return u.k===rsTab&&!u.free;}).forEach(function(u){
@@ -122,7 +127,6 @@ function stRender(){
   stM.b.innerHTML=h+'</tbody></table></div>';
 }
 function stOpen(uid){var u=uid&&unitOf(uid);if(u)stTab=u.k;stM.o.hidden=false;stRender();}
-scSideBtn('st',TX('Birlik istatistikleri','Unit statistics'),function(){stOpen();});
 bLabel=function(m){var u=unitOf(m.uid);if(m.xship){xpLabel(m);return;}m.el.textContent=unitLabel(m);m.el.dataset.doc=doctrineOf(m.own);m.el.title=unitName(m.uid,m.lv,m.own)+' ('+u.n+') · '+doctrineName(doctrineOf(m.own))+TX(' · Seviye ',' · Level ')+m.lv+TX(' · bileşen ',' · components ')+(m.cp||1)+TX(' · can ',' · HP ')+fmtN(m.hp)+' / '+fmtN(m.max);
   if((m.cp||1)>=2){var b=document.createElement('i');b.className='cpb';b.textContent=m.cp;m.el.appendChild(b);}};
 /* split: the new troop gets n components and floor(hp/cp*n) health, the original keeps the rest (total health preserved) */
@@ -166,7 +170,28 @@ function dpApply(kind,c){
   else if(kind==='peace'){setWar(c,false);relFloor(me,c,RELC.peaceFloor);var tb=dipTurnBack(c);dpMsg=TX('Barış yapıldı. Sınırlar değişmedi.','Peace made. Borders are unchanged.')+(tb?TX(' '+tb+' birlik sınırdan geri döndü.',' '+tb+' unit(s) turned back before the border.'):'');}
 }
 /* judge a proposal with the persuasion formula (9.3): accept / counter-offer / reject */
+/* a proposal is not answered at once: it waits DP_DELAY game hours and is judged by dpProcess, which only runs while the game is NOT paused */
+var DP_DELAY=3,DPQ=[];
 function dpPropose(kind,c){
+  if(DPQ.some(function(q){return q.kind===kind&&q.c===c;})){dpMsg=TX('Teklif zaten yanıt bekliyor.','This proposal is already awaiting a response.');return;}
+  DPQ.push({kind:kind,c:c,due:tH+DP_DELAY});
+  dpMsg=TX('Teklif gönderildi: '+COUNTRIES[c].n+' yanıt veriyor…','Proposal sent: '+COUNTRIES[c].n+' is considering…');
+}
+function dpProcess(){
+  if(!DPQ.length||phase!=='play'||!tOn||tPaused)return;
+  var due=DPQ.filter(function(q){return tH>=q.due;});if(!due.length)return;
+  DPQ=DPQ.filter(function(q){return tH<q.due;});
+  due.forEach(function(q){
+    var keep=dpSel===q.c;
+    if(DEAD[q.c]||!dipCan(q.kind,q.c)){if(keep)dpMsg=TX('Teklif artık geçerli değil.','The proposal is no longer valid.');return;}
+    var old=dpMsg;dpDecide(q.kind,q.c);dpPendCnt=dpCnt||dpPendCnt;dpCnt=null;
+    try{xpToast(dpMsg);}catch(e){}
+    if(!keep)dpMsg=old;
+  });
+  tradeChanged();dpSig='';dpRender(true);
+}
+(function(){var tt=tickTime;tickTime=function(){tt();dpProcess();};})();
+function dpDecide(kind,c){
   var r=dipPersuasion(kind,c),v=dipVerdict(r.p),pt=' ('+TX('ikna ','persuasion ')+Math.round(r.p)+')',no=TX('Teklif reddedildi','Offer refused');
   if(v==='accept')dpApply(kind,c);
   else if(v==='counter'){
@@ -206,7 +231,8 @@ function dpOffer(kind,c){
   dpPendCnt=dpCnt;dpCnt=null;
   tradeChanged();dpSig='';dpRender(true);
 }
-var dpPendCnt=null;   /* the counter-offer currently shown (survives re-renders until the next offer) */
+var dpPendCnt=null;
+(function(){var rw=resetWorld;resetWorld=function(){rw();DPQ=[];};})();   /* the counter-offer currently shown (survives re-renders until the next offer) */
 dpM.b.addEventListener('click',function(e){var t=e.target.closest('[data-c],[data-o],[data-ar],[data-aa]');if(!t)return;if(t.hasAttribute('data-c')){dpSel=+t.getAttribute('data-c');dpMsg='';dpPendCnt=null;}else if(t.hasAttribute('data-ar')){dpAid.res=t.getAttribute('data-ar');}else if(t.hasAttribute('data-aa')){dpAid.amt=+t.getAttribute('data-aa');}else dpOffer(t.getAttribute('data-o'),dpSel);dpSig='';dpRender(true);});
 dpM.b.addEventListener('input',function(e){if(e.target.id==='dpQ'){dpQ=e.target.value;dpSig='';dpRender(true);var q=document.getElementById('dpQ');q.focus();q.setSelectionRange(dpQ.length,dpQ.length);}});
 function dpRender(force){
@@ -275,7 +301,7 @@ function snapGame(){
   var own={},pv={};OWNER.forEach(function(o,r){if(o!==WORLD.r[r].c)own[r]=o;});
   PROV.forEach(function(p,r){if(p.buildings.length||p.cons.length||p.pen)pv[r]={b:p.buildings,c:p.cons,pen:p.pen};});
   return{v:1,ts:Date.now(),me:me,tH:tH,tWeek:tWeek,speed:tSpeed,eco:{money:ECO.money,mat:ECO.mat,rp:ECO.rp,man:ECO.man},own:own,prov:pv,trade:TRADE,war:WAR,rel:REL,rv:2,aidm:AIDM,ally:ALLY,perm:PERM,pass:PASS,reli:RELIAB,aidt:AIDT,duty:DUTY,rs:RS,
-    units:UNITS_ON.map(function(m){return{uid:m.uid,lv:m.lv,own:m.own,lon:m.lon,lat:m.lat,hp:m.hp,max:m.max,cp:m.cp||1,mission:m.mission,dest:m.dest,path:m.path,base:m.base,baseR:m.baseR,task:m.task,tgt:m.tgt,cont:m.cont,hold:m.hold,rtb:m.rtb,xp:m.xp,xship:m.xship,cargo:m.cargo,xkey:m.xkey,xt:m.xt,xland:m.xland,xarrived:m.xarrived,xhold:m.xhold};})};}
+    units:UNITS_ON.map(function(m){return{uid:m.uid,lv:m.lv,own:m.own,lon:m.lon,lat:m.lat,hp:m.hp,max:m.max,cp:m.cp||1,mission:m.mission,dest:m.dest,path:m.path,base:m.base,baseR:m.baseR,task:m.task,tgt:m.tgt,cont:m.cont,hold:m.hold,rtb:m.rtb,xp:m.xp,xship:m.xship,cargo:m.cargo,xkey:m.xkey,xt:m.xt,xland:m.xland,xarrived:m.xarrived,xhold:m.xhold,auto:m.auto,fireAt:m.fireAt};})};}
 function saveGame(s){try{localStorage.setItem('ld_save_'+s,JSON.stringify(snapGame()));gmMsg=TX('Kaydedildi.','Saved.');}catch(e){gmMsg=TX('Kaydedilemedi.','Could not save.');}}
 function loadGame(s){
   var d;try{d=JSON.parse(localStorage.getItem('ld_save_'+s));}catch(e){}
@@ -286,7 +312,7 @@ function loadGame(s){
   Object.keys(d.prov).forEach(function(r){var p=PROV[r],q=d.prov[r];p.buildings=q.b;p.cons=q.c;p.pen=q.pen?{el:q.pen.el!=null?q.pen.el:(q.pen.tot-q.pen.left)/q.pen.tot*ECON.conquestPenalty.days*ECON.conquestPenalty.dayHours}:null;});
   ECO.money=d.eco.money;ECO.mat=d.eco.mat;ECO.rp=d.eco.rp;ECO.man=d.eco.man;TRADE=d.trade;WAR=d.war;REL=(d.rv>=2?d.rel:relMigrate(d.rel,d.me))||{};AIDM=d.aidm||{};ALLY=d.ally;PERM=d.perm;PASS=d.pass||{};RELIAB=d.reli||{};AIDT=d.aidt||{};DUTY=d.duty||{};RS=d.rs||{done:{},act:[]};
   tH=d.tH;tWeek=d.tWeek;tSpeed=d.speed||1;tPaused=true;tShown=-1;
-  unitsClear();d.units.forEach(function(u){var id=makeTroop(u.uid,u.own,u.lon,u.lat,{lv:u.lv,mission:u.mission}),t=troopOf(id);if(!t)return;t.lon=u.lon;t.lat=u.lat;t.hp=u.hp;t.max=u.max;t.cp=u.cp;t.dest=u.dest;t.path=u.path;if(u.base)t.base=u.base;if(u.baseR!==undefined)t.baseR=u.baseR;t.task=u.task;t.tgt=u.tgt;t.cont=u.cont;t.hold=u.hold;t.rtb=u.rtb;if(u.xp)t.xp=u.xp;if(u.xship){t.xship=u.xship;t.cargo=u.cargo||[];t.xkey=u.xkey;t.xt=u.xt;t.xland=u.xland;t.xarrived=u.xarrived;t.xhold=u.xhold;}bLabel(t);});
+  unitsClear();d.units.forEach(function(u){var id=makeTroop(u.uid,u.own,u.lon,u.lat,{lv:u.lv,mission:u.mission}),t=troopOf(id);if(!t)return;t.lon=u.lon;t.lat=u.lat;t.hp=u.hp;t.max=u.max;t.cp=u.cp;t.dest=u.dest;t.path=u.path;if(u.base)t.base=u.base;if(u.baseR!==undefined)t.baseR=u.baseR;t.task=u.task;t.tgt=u.tgt;t.cont=u.cont;t.hold=u.hold;t.rtb=u.rtb;if(u.auto)t.auto=true;if(u.fireAt)t.fireAt=u.fireAt;if(u.xp)t.xp=u.xp;if(u.xship){t.xship=u.xship;t.cargo=u.cargo||[];t.xkey=u.xkey;t.xt=u.xt;t.xland=u.xland;t.xarrived=u.xarrived;t.xhold=u.xhold;}bLabel(t);});
   resShown='';bldSig=null;trdSig=null;drawRes();drawClock();syncSpd();refreshOwn();chooseRegion(-1);fogDirty=true;gmMsg=TX('Yüklendi (duraklatıldı).','Loaded (paused).');
 }
 function gmRender(){

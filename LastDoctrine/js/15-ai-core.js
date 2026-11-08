@@ -11,6 +11,7 @@
    - Scheduler: modules run per country on their own cycle (Strategy 24 h). Small, distant or peaceful countries decide less often (aiThrottle). Staggered, budgeted per frame.
    Console: GP.ai.pers('Rusya') / .set('Rusya','aggressive') / .targets('Rusya',5) / .run('Rusya') / .wars() / .allies() / .log() / .queue() / .state() */
 
+var AI_BUDGET_MS=4,aiRest=0;
 var AIC={
   grace:72,                 /* no AI war declarations during the first 72 game hours */
   reach:3500,               /* km: provinces further than this from every own province are not considered as targets */
@@ -354,19 +355,23 @@ function aiInit(){
 }
 function aiTick(){
   if(!tOn||tPaused||phase!=='play'||!AIL.length)return;
-  var runs=0,n=AIL.length,scan=Math.min(AIC.scan,n);
+  if(aiRest>0){aiRest--;return;}   /* a heavy AI call was just made: rest a few frames so the game keeps a steady frame rate */
+  var runs=0,n=AIL.length,scan=Math.min(AIC.scan,n),t0=performance.now();
   for(var i=0;i<scan&&runs<AIC.perFrame;i++){
+    if(runs&&performance.now()-t0>AI_BUDGET_MS)break;   /* frame budget: at high game speed leftover work waits for the next frame */
     var c=AIL[aiRot=(aiRot+1)%n];
     if(!aiLive(c)||c===me)continue;
     var S=AIS[c]||(AIS[c]={});
     for(var j=0;j<AIMOD.length;j++){
       var m=AIMOD[j];if(S[m.id]===undefined)S[m.id]=tH+Math.random()*m.h;
       if(tH<S[m.id])continue;
-      S[m.id]=tH+m.h*(m.thr?aiThrottle(c):1);
+      if(runs&&performance.now()-t0>AI_BUDGET_MS){i=scan;break;}
+      S[m.id]=tH+m.h*(m.thr?aiThrottle(c):1)*Math.max(1,tSpeed/2);   /* above x2 the AI thinks less often per game hour, so its real-time cost stays constant */
       try{m.fn(c);}catch(e){if(window.console)console.error('AI '+m.id+' '+aiName(c),e);}
       runs++;
     }
   }
+  var spent=performance.now()-t0;if(spent>AI_BUDGET_MS)aiRest=Math.min(12,Math.floor(spent/AI_BUDGET_MS)-1);
   var hr=Math.floor(tH);if(hr!==aiTick._h){aiTick._h=hr;if(hr%6===0)aiPropRender();}
 }
 (function(){var tt=tickTime;tickTime=function(){tt();aiTick();};})();

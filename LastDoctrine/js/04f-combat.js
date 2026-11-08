@@ -14,6 +14,12 @@
 var COMBAT={K:1.0,sub:.05,maxSub:40,block:1.0};
 var AOE_R={howitzer:5,ground_support:8,mlrs:12,bomber:20,missile_launcher:25};   /* area radius (km) by unit id */
 var cbAcc=0;
+/* ---------- MANUAL FIRE (long-range missile launchers) ----------
+   The player's missile launchers do NOT fire by themselves by default: the player gives a fire order (m.fireAt = target point, inside the launcher's range).
+   The salvo is one normal damage round on that point (area damage, interception rules unchanged) and goes off at the next hourly round; then the order is cleared.
+   The player can switch a launcher to automatic fire (m.auto = true): it then behaves like every other unit. AI launchers always fire automatically. */
+var fireId=0;
+function isManualFire(a){return a.uid==='missile_launcher'&&a.own===me&&!a.auto;}
 function aoeRadius(m){return AOE_R[m.uid]||AIR_BOMB_R_KM;}
 function aoeVictim(x){return !isAirborne(x)&&!isNavyUnit(x.uid)&&!x.xship;}   /* land units and grounded aircraft */
 /* damage of ONE round of attacker a on target t (all of a's components), before interception / area multiplier */
@@ -57,7 +63,7 @@ function cbAoeList(a,c,R,hu){var out=[];
 function cbHasWar(){for(var k in WAR)if(WAR[k])return true;return false;}
 function cbScan(){
   var L=UNITS_ON;
-  L.forEach(function(m){m._fight=false;m._hit=false;m._blk=false;m._cb=null;});
+  L.forEach(function(m){m._fight=false;m._hit=false;m._blk=false;m._cb=null;m._ctr=null;});
   if(!cbHasWar()){L.forEach(function(m){m.wd=false;});return;}
   var host=cbHostMap(),by={};cbHU={};
   L.forEach(function(m){(by[m.own]||(by[m.own]=[])).push(m);});
@@ -67,31 +73,37 @@ function cbScan(){
     if(isGroundUnit(a.uid)&&hu.some(function(x){return isGroundUnit(x.uid)&&kmBetween(a,x)<=COMBAT.block;}))a._blk=true;
     if(!canFight(a))return;
     var u=sOf(a),cand=[];if(!(u.ar>0))return;
+    if(isManualFire(a)){                               /* manual fire: only an explicit order fires, at the chosen point */
+      if(a.fireAt&&kmBetween(a,a.fireAt)<=u.ar){var ml=cbAoeList(a,a.fireAt,aoeRadius(a),hu);if(ml.length){a._fight=true;a._cb=ml;a._ctr=a.fireAt;ml.forEach(function(e){e.x._hit=true;});}}
+      return;}
     hu.forEach(function(x){
       if(kmBetween(a,x)>u.ar&&!(isJet(x)&&!x.mission))return;
       if(canEngage(a,x))cand.push(x);});
     if(!cand.length)return;
-    var list=[];
+    var list=[],ctr=null;
     if(u.fm==='a'){var R=aoeRadius(a),bt=-1,bk=1e18;
       cand.forEach(function(c){var l=cbAoeList(a,c,R,hu),tot=0;l.forEach(function(e){tot+=e.d;});var k=kmBetween(a,c);
-        if(tot>0&&(tot>bt+1e-9||(Math.abs(tot-bt)<=1e-9&&k<bk))){bt=tot;bk=k;list=l;}});
+        if(tot>0&&(tot>bt+1e-9||(Math.abs(tot-bt)<=1e-9&&k<bk))){bt=tot;bk=k;list=l;ctr=c;}});
     }else{var b=cbBest(a,cand);if(b)list=[{x:b,d:cbDmg(a,b)}];}
-    if(list.length){a._fight=true;a._cb=list;list.forEach(function(e){e.x._hit=true;});}
+    if(list.length){a._fight=true;a._cb=list;a._ctr=ctr;list.forEach(function(e){e.x._hit=true;});}
   });
   L.forEach(function(m){if(m.wd&&(!m.dest||!(m._fight||m._blk)))m.wd=false;});
 }
 /* troops that are fighting or blocked stand still (withdrawing troops and aircraft excepted) */
-function cbStops(m){return (isGroundUnit(m.uid)||isNavyUnit(m.uid))&&!m.wd&&(!!m._fight||!!m._blk);}
+function cbStops(m){return (isGroundUnit(m.uid)||isNavyUnit(m.uid)||isHeli(m))&&!m.wd&&(!!m._fight||!!m._blk);}
 /* one damage round: fresh scan, then every damage is applied at once */
 function cbRound(){
   cbScan();var all=[];
   UNITS_ON.forEach(function(a){if(a._cb)a._cb.forEach(function(e){all.push(e);});});
+  UNITS_ON.forEach(function(a){if(a.uid==='missile_launcher'&&a._cb&&a._cb.length&&a._ctr&&typeof lrAdd==='function')lrAdd(a,a._ctr);});
+  var fired=[];UNITS_ON.forEach(function(a){if(a.fireAt){fired.push(a);}});
   all.forEach(function(e){damageTroop(e.x.id,e.d);});
-  if(all.length)troopSig='';
+  fired.forEach(function(a){if(!a._cb){troopMsg=TX('Atış boşa gitti: hedef bölgede düşman birliği yok veya menzil dışı.','Salvo wasted: no enemy units in the target area, or out of range.');}a.fireAt=null;});
+  if(all.length||fired.length)troopSig='';
 }
 /* entry point called every frame by tickTime: sub-steps of movement + hourly damage rounds */
 function advanceTroops(dh){
-  var n=Math.min(COMBAT.maxSub,Math.max(1,Math.ceil(dh/COMBAT.sub))),s=dh/n;
+  var n=cbHasWar()?Math.min(COMBAT.maxSub,Math.max(1,Math.ceil(dh/COMBAT.sub))):1,s=dh/n;   /* sub-steps only matter while a war can produce combat */
   for(var i=0;i<n;i++){cbScan();moveTroops(s);cbAcc+=s;if(cbAcc>=1){cbAcc-=1;cbRound();}}
 }
 function cbStatusText(m){
@@ -102,4 +114,18 @@ function cbStatusText(m){
 /* a move order given to a fighting troop is a withdrawal */
 (function(){var g=groundMoveTo,s=seaMoveTo;
   groundMoveTo=function(m,sn,noXp){var r=g(m,sn,noXp);if(!r&&m.dest)m.wd=true;return r;};
-  seaMoveTo=function(m,sw){var r=s(m,sw);if(!r&&m.dest)m.wd=true;return r;};})();
+  seaMoveTo=function(m,sw){var r=s(m,sw);if(!r&&m.dest)m.wd=true;return r;};
+  var am=airMoveTo;airMoveTo=function(m,lon,lat){var r=am(m,lon,lat);if(!r&&m.dest&&isHeli(m))m.wd=true;return r;};})();
+
+/* player picked a fire target on the map: validate (range, enemy) and queue the salvo for the next round */
+function fireClick(cx,cy){
+  var m=troopOf(fireId);
+  if(!m||!isManualFire(m)){fireEnd();return;}
+  var p=pickLL(cx,cy);if(!p){troopMsg=TX('Hedef gezegenin üzerinde olmalı.','The target must be on the planet.');troopPanel(true);return;}
+  var u=sOf(m);
+  if(kmBetween(m,p)>u.ar){troopMsg=TX('Hedef menzil dışında (menzil ','Target out of range (range ')+fmtN(u.ar)+' km).';troopPanel(true);return;}
+  var r=findRegion(p.lon,p.lat),R=aoeRadius(m),enemyLand=r>=0&&hostile(m.own,OWNER[r]),enemyUnit=UNITS_ON.some(function(x){return x!==m&&hostile(m.own,x.own)&&aoeVictim(x)&&kmBetween(p,x)<=R;});
+  if(!enemyLand&&!enemyUnit){troopMsg=TX('Hedef bir düşman devleti ya da düşman birliği olmalı (savaşta olmalısınız).','The target must be an enemy state or enemy units (you must be at war).');troopPanel(true);return;}
+  m.fireAt={lon:p.lon,lat:p.lat};fireEnd();troopMsg=TX('Atış emri verildi: bir sonraki turda ateşlenecek.','Fire order given: the salvo launches at the next round.');troopPanel(true);
+}
+function fireEnd(){fireId=0;if(canvas)canvas.classList.remove('mv');}

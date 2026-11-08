@@ -1,7 +1,7 @@
 /* ---------- interaction ---------- */
 var pts=new Map(),lx=0,ly=0,vx=0,vy=0,pinch=0,dragging=false,touched=false,down=null;
 function touch(){if(!touched){touched=true;hintEl.classList.add('off');}}
-function zoom(f){camera.position.z=Math.min(7,Math.max(1.10,camera.position.z*f));}
+function zoom(f){camera.position.z=Math.min(ZMAX,Math.max(ZMIN,camera.position.z*f));}
 
 var ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),tmp=new THREE.Vector3();
 function pickAt(cx,cy){

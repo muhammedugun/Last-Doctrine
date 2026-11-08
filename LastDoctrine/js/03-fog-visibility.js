@@ -40,24 +40,25 @@ function visNow(lon,lat){if(!fogOn||!visData)return true;var px=Math.min(FW-1,Ma
 /* sight source: every troop sees up to vr from its own position; only aircraft and UAVs idle on the ground at an Airbase (class 'aircraft') give no sight. Helicopters always do; aircraft/UAVs on a mission do. */
 function givesSight(m){return unitOf(m.uid).k!=='aircraft'||!!m.mission;}
 var selU=0,routesEl=document.getElementById('routes');
-function selectUnit(id){var m=id?UNITS_ON.find(function(x){return x.id===id;}):null;selU=m&&m.shown?m.id:0;UNITS_ON.forEach(function(x){x.el.classList.toggle('sel',x.id===selU);});mvId=0;troopMsg='';if(canvas)canvas.classList.remove('mv');troopPanel(true);}
+function selectUnit(id){var m=id?UNITS_ON.find(function(x){return x.id===id;}):null;selU=m&&m.shown?m.id:0;UNITS_ON.forEach(function(x){x.el.classList.toggle('sel',x.id===selU);});mvId=0;if(typeof fireId!=='undefined')fireId=0;troopMsg='';if(canvas)canvas.classList.remove('mv');troopPanel(true);}
 function unitSeen(m){return isAlly(m.own)||(isAirIha(m)?airDetects(me,m):visNow(m.lon,m.lat));}
 function unitsRefresh(){UNITS_ON.forEach(function(m){m.shown=unitSeen(m);m.el.className=(m.own===me?'me':isAlly(m.own)?'al':atWar(m.own)?'en':'ne')+(m.id===selU?' sel':'');if(!m.shown&&m.vis){m.el.style.display='none';m.vis=false;}});if(selU){var s=UNITS_ON.find(function(x){return x.id===selU;});if(!s||!s.shown)selectUnit(0);}}
 function unitsClear(){selU=0;if(routesEl)routesEl.innerHTML='';UNITS_ON.forEach(function(m){if(m.el.parentNode)m.el.parentNode.removeChild(m.el);});UNITS_ON=[];}
+/* camera distance above which unit icons are hidden entirely (zoom range 1.025 .. 3.0; start view 3.0) */
+var UNIT_ICON_ZOOM=2.6;
 function unitsDraw(){
   if(!UNITS_ON.length){if(routesEl&&routesEl.innerHTML)routesEl.innerHTML='';return;}
   spin.updateMatrixWorld(true);var Wd=window.innerWidth,Hd=window.innerHeight,zmin=1/camera.position.z+.02,DR=.017453293;
   UNITS_ON.forEach(function(m){
     var on=false;
-    if(m.shown){var lo=m.lon*DR,la=m.lat*DR,cl=Math.cos(la);uv3.set(cl*Math.cos(lo),Math.sin(la),-cl*Math.sin(lo)).applyMatrix4(spin.matrixWorld);
+    if(m.shown&&camera.position.z<=UNIT_ICON_ZOOM){var lo=m.lon*DR,la=m.lat*DR,cl=Math.cos(la);uv3.set(cl*Math.cos(lo),Math.sin(la),-cl*Math.sin(lo)).applyMatrix4(spin.matrixWorld);
       if(uv3.z>zmin){uv3.project(camera);m.el.style.transform='translate('+((uv3.x*.5+.5)*Wd).toFixed(1)+'px,'+((-uv3.y*.5+.5)*Hd).toFixed(1)+'px) translate(-50%,-50%)';on=true;}}
     if(on&&!m.vis){m.el.style.display='block';m.vis=true;}else if(!on&&m.vis){m.el.style.display='none';m.vis=false;}
   });
   /* route lines: only for visible (shown) troops; the route of a foreign troop outside our sight is not drawn */
   var h='';
-  var mvm=mvId?troopOf(mvId):null;
-  if(mvm&&mvm.own===me&&isGroundUnit(mvm.uid)){var nd=routeNetworkPath(mvm,Wd,Hd,zmin);if(nd)h+='<path class="net" d="'+nd+'"/>';}
-  else if(mvm&&mvm.own===me&&isNavyUnit(mvm.uid)){var sd=seaNetworkPath(mvm,Wd,Hd,zmin);if(sd)h+='<path class="net sea" d="'+sd+'"/>';}
+  /* move mode: no network lines; only the route from the troop up to the cursor is previewed (09b-move-preview.js) */
+  h+=movePreviewSvg(Wd,Hd,zmin);
   UNITS_ON.forEach(function(m){
     if(!m.shown||!m.dest)return;
     var d='',pen=false,pts=[m].concat(m.path&&m.path.length?m.path:[m.dest]);
@@ -67,6 +68,20 @@ function unitsDraw(){
         if(uv3.z>zmin){uv3.project(camera);d+=(pen?'L':'M')+((uv3.x*.5+.5)*Wd).toFixed(1)+' '+((-uv3.y*.5+.5)*Hd).toFixed(1);pen=true;}else pen=false;}}
     if(d)h+='<path d="'+d+'" stroke="'+(m.own===me?'#8cc0f5':isAlly(m.own)?'#8fe0a8':'#f0a0a0')+'"/>';
   });
+  /* range rings of the selected troop: attack range (ar, red dashed) and vision range (vr, blue) */
+  var sm=selU?UNITS_ON.find(function(x){return x.id===selU;}):null;
+  if(sm&&sm.shown){var su=sOf(sm);if(su){h+=rangeRing(sm,su.vr,'vr',Wd,Hd,zmin);if(su.ar>0)h+=rangeRing(sm,su.ar,'ar',Wd,Hd,zmin);
+    /* operational range of an airplane/UAV: max distance from its base (m.base), centred on the base */
+    if(isJet(sm)&&su.mr>0&&sm.base)h+=rangeRing(sm.base,su.mr,'mr',Wd,Hd,zmin);}}
+  if(typeof lrSvg==='function')h+=lrSvg(Wd,Hd,zmin);
   if(routesEl.innerHTML!==h)routesEl.innerHTML=h;
+}
+/* geodesic circle of radius km around a troop, projected onto the screen; parts behind the globe are skipped (no fill then) */
+function rangeRing(m,km,cls,Wd,Hd,zmin){
+  var DR=.017453293,la1=m.lat*DR,lo1=m.lon*DR,ang=km/6371,N=Math.max(48,Math.min(120,Math.ceil(km/25))),d='',pen=false,full=true,sa=Math.sin(ang),ca=Math.cos(ang);
+  for(var i=0;i<=N;i++){var b=i/N*6.283185307,la=Math.asin(Math.sin(la1)*ca+Math.cos(la1)*sa*Math.cos(b)),lo=lo1+Math.atan2(Math.sin(b)*sa*Math.cos(la1),ca-Math.sin(la1)*Math.sin(la)),cl=Math.cos(la);
+    uv3.set(cl*Math.cos(lo),Math.sin(la),-cl*Math.sin(lo)).applyMatrix4(spin.matrixWorld);
+    if(uv3.z>zmin){uv3.project(camera);d+=(pen?'L':'M')+((uv3.x*.5+.5)*Wd).toFixed(1)+' '+((-uv3.y*.5+.5)*Hd).toFixed(1);pen=true;}else{pen=false;full=false;}}
+  return d?'<path class="rg '+cls+(full?' f':'')+'" d="'+d+(full?'Z':'')+'"/>':'';
 }
 function cIdx(n){return COUNTRIES.findIndex(function(x){return x.n===n;});}

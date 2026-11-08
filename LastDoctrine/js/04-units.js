@@ -34,7 +34,7 @@ function makeTroop(uid,c,lon,lat,opt){
   if(!s||c<0||isNaN(+lon)||isNaN(+lat))return -1;
   if(isGroundUnit(uid)){var sn=routeSnap(+lon,+lat,300);if(sn){lon=sn.lon;lat=sn.lat;}}
   var el=document.createElement('span');unitsEl.appendChild(el);
-  var mk=null;el.addEventListener('pointerdown',function(e){e.stopPropagation();});el.addEventListener('click',function(e){e.stopPropagation();if(mk)selectUnit(mk.id);});
+  var mk=null;el.addEventListener('pointerdown',function(e){e.stopPropagation();});el.addEventListener('click',function(e){e.stopPropagation();if(typeof fireId!=='undefined'&&fireId&&troopOf(fireId)){fireClick(e.clientX,e.clientY);return;}if(mvId&&troopOf(mvId)){troopMoveClick(e.clientX,e.clientY);return;}if(mk)selectUnit(mk.id);});
   var m={id:++UID,uid:uid,lv:s.lv,own:c,lon:+lon,lat:+lat,el:el,shown:false,vis:false,mission:!!(opt&&opt.mission),dest:null,path:null,hp:s.hp,max:s.hp};
   if(unitOf(uid).k==='aircraft'){m.base={lon:+lon,lat:+lat};m.baseR=findRegion(+lon,+lat);}
   mk=m;UNITS_ON.push(m);bLabel(m);fogDirty=true;return m.id;
@@ -144,6 +144,7 @@ function troopPanel(force){
     troopEl.appendChild(dl);
     var bar=bk('div',null,'bar'),fill=bk('i');fill.style.width=Math.max(0,Math.min(100,100*m.hp/m.max)).toFixed(1)+'%';bar.appendChild(fill);troopEl.appendChild(bar);
     troopEl.appendChild(bk('small',statTxt(u)));
+    troopEl.appendChild(bk('small',TX('Haritada: kırmızı kesikli halka = saldırı menzili, mavi halka = görüş menzili','On map: red dashed ring = attack range, blue ring = vision range')));
     troopEl.appendChild(bk('small',TX('Saldırı: ','Attack: ')+dmgTxt(compAtk(m))));
     troopEl.appendChild(bk('small',TX('Savunma: ','Defense: ')+dmgTxt(u.df)));
     if(u.k==='aircraft')troopEl.appendChild(bk('small',TX('Menzil (üsten): ','Range (from base): ')+fmtN(u.mr||0)+' km'));

@@ -102,7 +102,7 @@ function atWar(ci){return !!WAR[ci];}
    A ground unit counts in a province only if it stands exactly on the province centre (CAP_CENTER_KM tolerance only absorbs float error).
    Air/naval units never count. Capture needs: owner at war with the attacker, no hostile ground unit (to the attacker) in the centre,
    and at least one attacking ground unit there. Timer = PROV[r].cap hours, reset to 0 (no pause) if the attacker leaves or an enemy arrives. */
-var CAP_CENTER_KM=.3;
+var CAP_CENTER_KM=2;
 /* two countries are at war: the player's war list, allies of the player count as the player's side */
 function hostile(a,b){
   if(a===b||a<0||b<0)return false;
@@ -113,26 +113,38 @@ function hostile(a,b){
   return false;
 }
 function capTime(r){return PROV[r].main?CAP_MAIN:CAP_SIDE;}
+/* province under a unit; cached until the unit moves (point-in-polygon search is the expensive part) */
+function unitRegion(m){if(m._rgLon!==m.lon||m._rgLat!==m.lat){m._rg=findRegion(m.lon,m.lat);m._rgLon=m.lon;m._rgLat=m.lat;}return m._rg;}
+var CAPR={};   /* provinces with a running capture timer (keys), so the per-frame pass skips the thousands of quiet provinces */
+var capAcc=0;
 function advanceCapture(dh){
   if(phase!=='play'||dh<=0)return;
-  var atC={};
+  capAcc+=dh;if(capAcc<.25)return;dh=capAcc;capAcc=0;   /* capture timers are in hours: a pass every quarter game hour is enough (saves a full unit scan per frame) */
+  var atC={},busy={};
   UNITS_ON.forEach(function(m){
     if(!isGroundUnit(m.uid))return;
-    var r=findRegion(m.lon,m.lat);if(r<0)return;
+    var r=unitRegion(m);if(r<0)return;
     if(kmBetween(m,regAnchor(r))>CAP_CENTER_KM)return;
     (atC[r]||(atC[r]=[])).push(m.own);
+    if(m._fight||m._hit)(busy[r]||(busy[r]=[])).push(m.own);   /* capturing troop is in combat */
   });
-  WORLD.r.forEach(function(rg,r){
+  /* enemy ground troops standing anywhere in a province also stop a capture there (until they are gone) */
+  var gnd={};
+  UNITS_ON.forEach(function(m){if(!isGroundUnit(m.uid)||m.xship)return;var r=unitRegion(m);if(r>=0)(gnd[r]||(gnd[r]=[])).push(m.own);});
+  var todo={};Object.keys(atC).forEach(function(k){todo[k]=1;});Object.keys(CAPR).forEach(function(k){todo[k]=1;});CAPR={};
+  Object.keys(todo).forEach(function(k){var r=+k;
     var pv=PROV[r],list=atC[r],owner=OWNER[r],by=-1;
     if(list){
       var keep=pv.capT&&pv.capT.by;
       var cands=list.filter(function(c){return hostile(c,owner);});
       if(cands.length)by=cands.indexOf(keep)>=0?keep:cands[0];
       if(by>=0&&list.some(function(c){return hostile(c,by);}))by=-1;
+      /* no capture while the battle goes on: the capturer is fighting, or enemy ground units are still in the province */
+      if(by>=0&&((busy[r]||[]).indexOf(by)>=0||(gnd[r]||[]).some(function(c){return hostile(c,by);})))by=-1;
     }
     if(by<0){pv.capT=null;return;}
     if(!pv.capT||pv.capT.by!==by)pv.capT={by:by,h:0};
-    pv.capT.h+=dh;
+    CAPR[r]=1;pv.capT.h+=dh;
     if(pv.capT.h>=capTime(r)){pv.capT=null;transferProvince(r,by);}
   });
 }

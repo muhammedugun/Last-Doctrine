@@ -11,14 +11,14 @@
    All numbers are placeholders for balancing. Console: GP.startMil('Türkiye') -> {tier,scale,budget,strength,troops}, GP.startState(). */
 var MIL={
   /* military scale multiplier, by country name (data names). Not listed = 1.0 */
-  scale:{'Amerika Birleşik Devletleri':.3,'Rusya':.4,'Çin Halk Cumhuriyeti':.3,'Hindistan':.5,'Türkiye':.8},
+  scale:{'Amerika Birleşik Devletleri':.7,'Rusya':.75,'Çin Halk Cumhuriyeti':.7,'Hindistan':.8},
   /* military power tier 1..10 of the 15 largest military nations (2024, broadly) */
   TIER15:{'Amerika Birleşik Devletleri':10,'Rusya':9,'Çin Halk Cumhuriyeti':9,'Hindistan':8,'Güney Kore':7,'Birleşik Krallık':7,'Fransa':7,'Türkiye':7,
     'Ukrayna':7,'Pakistan':6,'İsrail':6,'İran':6,'Almanya':6,'Suudi Arabistan':6,'Kuzey Kore':6},
   /* all other countries: tier by GDP (million $); first row whose min the GDP reaches */
   gdpTier:[[1000000,5],[400000,4],[100000,3],[25000,2],[0,1]],
   /* strength budget per tier (cost-value units, same unit as milStrength) */
-  tierBudget:[0,400,900,1800,3200,5000,7500,11000,16000,22000,30000],
+  tierBudget:[0,1000,1300,1700,2200,2800,3500,4300,5200,6200,7500],   /* compressed: top tier is only ~7x tier 1 (was 75x); Türkiye (t7) vs Syria (t2) = ~3.3x */
   /* share of the budget per class */
   mix:{infantry:.50,armor:.20,longrange:.10,heli:.05,aircraft:.10,navy:.05},
   /* unit preference weights inside a class (only researched types are used) */
@@ -31,7 +31,7 @@ var MIL={
     navy:{frigate:50,destroyer:30,submarine:20}
   },
   /* Appendix A raised unit costs about 6-10x (e.g. tank 120 -> 900 Money); budgetK keeps the starting armies at a comparable size (PLACEHOLDER, balance here) */
-  budgetK:6,
+  budgetK:3,   /* overall size of all starting armies (was 6, with a far steeper tier curve: Türkiye started ~10x Syria) */
   stackMax:12,      /* components per stack (a stack is one map marker) */
   stackMin:6,
   entCap:28,        /* soft cap of stacks per country: stacks grow instead of multiplying */
