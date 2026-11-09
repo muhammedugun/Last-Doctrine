@@ -298,7 +298,7 @@ body.selecting #pick{display:flex}body.selecting #startBox,body.selecting #card.
 #mTitle{max-width:150px;margin-left:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;color:var(--dim)}
 @media (max-width:1100px){#mTitle{display:none}}
 @media (max-width:640px){#musicPlayer{padding-left:2px;padding-right:2px}#musicPlayer button{width:30px}}
-#sndBox{margin-top:16px;padding-top:14px;border-top:1px solid rgba(140,180,230,.18);display:flex;flex-direction:column;gap:12px}
+#sndBox,#a11yBox{margin-top:16px;padding-top:14px;border-top:1px solid rgba(140,180,230,.18);display:flex;flex-direction:column;gap:12px}
 #sndBox .sndHead{margin-bottom:2px}
 #sndMute{width:36px;height:32px;padding:6px;display:flex;color:var(--fg);background:none;border:1px solid rgba(140,180,230,.28);border-radius:7px;cursor:pointer}
 #sndMute svg{width:100%;height:100%}
@@ -368,8 +368,18 @@ body.troopOpen #prov{display:none}
 #units span em.ic svg{width:100%;height:100%}
 #units span u.pp{position:absolute;left:3px;bottom:3px;display:flex;gap:1.5px;text-decoration:none}
 #units span u.pp b{width:4px;height:4px;background:var(--gold,#ffd27a);border-radius:1px}
-#units span s.hb{position:absolute;right:3px;bottom:3px;width:16px;height:3px;background:rgba(0,0,0,.55);border-radius:2px;text-decoration:none;overflow:hidden}
-#units span s.hb i{display:block;height:100%;background:#6fe08a}
+#units span s.hb{position:absolute;right:3px;bottom:3px;width:18px;height:4px;background:rgba(0,0,0,.55);border-radius:2px;text-decoration:none;overflow:hidden}
+#units span s.hb i{display:block;position:relative;z-index:1;height:100%;background:#6fe08a}
+/* chip damage: lagging ghost bar behind the real bar; it drains after a short delay (width set by cfxGhost, 21a-combat-fx.js) */
+#units span s.hb i.gh{position:absolute;left:0;top:0;z-index:0;background:#ffe9a8;transition:width .6s cubic-bezier(.3,0,.2,1) .4s}
+/* destroyed unit: the badge clone shrinks, spins and fades while the explosion plays in the #routes SVG */
+#units .cfxd{position:absolute;left:0;top:0;pointer-events:none;will-change:transform;z-index:4}
+#units .cfxd span.dying{animation:cfxDie .62s cubic-bezier(.5,0,.8,.4) forwards}
+#units .cfxd span.dying u.pp,#units .cfxd span.dying s.hb,#units .cfxd span.dying i.cpb{display:none}
+@keyframes cfxDie{
+  0%{transform:translate(-50%,-50%) scale(1.15) rotate(0);opacity:1;filter:brightness(3)}
+  25%{transform:translate(-50%,-50%) scale(1) rotate(25deg);opacity:1;filter:brightness(.6) saturate(.4)}
+  100%{transform:translate(-50%,-50%) scale(.05) rotate(260deg);opacity:0;filter:brightness(.3) saturate(0)}}
 #units span[data-doc]{border-left-width:1.5px}
 #units span[data-doc]::before{content:"";position:absolute;left:-1px;top:-1px;width:9px;height:9px;border-radius:6px 0 6px 0;background:#888}
 #units span[data-doc=e]::before{background:#ff6a3d}#units span[data-doc=w]::before{background:#5db0ff}
@@ -645,3 +655,72 @@ body.citiesOpen #mapctl{right:352px}
 /* area selection rectangle (Shift + drag) */
 #mq{position:fixed;z-index:30;pointer-events:none;border:1.5px solid #ffd27a;background:rgba(255,210,122,.14);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
 #mq[hidden]{display:none}
+
+/* ================= GAME FEEL / UI JUICE (pairs with js/24-juice.js) ================= */
+:root{--ease-out:cubic-bezier(.16,1,.3,1);--ease-spring:cubic-bezier(.34,1.56,.64,1);--ease-io:cubic-bezier(.65,0,.35,1)}
+@keyframes jFade{from{opacity:0}to{opacity:1}}
+@keyframes jPop{from{opacity:0;transform:translateY(14px) scale(.93)}to{opacity:1;transform:none}}
+@keyframes jPanelUp{from{opacity:0;transform:translateX(-50%) translateY(24px) scale(.985)}to{opacity:1;transform:translateX(-50%)}}
+@keyframes jFromLeft{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+@keyframes jFromRight{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes jDrop{from{opacity:0;transform:translateY(14px) scaleY(.96)}to{opacity:1;transform:none}}
+
+/* panels: province card, troop dock, province panel + drawer (entrance runs each time `hidden` is lifted) */
+#prov:not([hidden]){animation:jPanelUp .45s var(--ease-out) both}
+#card:not([hidden]){animation:jFromLeft .4s var(--ease-out) both}
+#troop:not([hidden]){animation:jFromRight .4s var(--ease-out) both}
+#provDrawer:not([hidden]){animation:jDrop .38s var(--ease-out) both;transform-origin:50% 100%}
+#cities{transition:transform .45s var(--ease-out)}
+#mapctl{transition:right .45s var(--ease-out)}
+#citiesTab{transition:color .15s,border-color .15s,filter .2s}
+/* modals + end screens: backdrop fades, box springs in */
+.modal:not([hidden]),#over:not([hidden]),#won:not([hidden]),#settings:not([hidden]){animation:jFade .24s ease-out both}
+.modal:not([hidden])>.mbox,#overBox,#wonBox,#setBox{animation:jPop .42s var(--ease-spring) both}
+#won:not([hidden]) #wonBox h2,#over:not([hidden]) #overBox h2{animation:jPop .6s var(--ease-spring) .12s both}
+
+/* button press states: the individual `scale` property composes with any existing transform */
+button{transition:scale .14s var(--ease-out),filter .16s,background-color .16s,border-color .16s,color .16s,box-shadow .16s}
+button:not(:disabled):active,.slot:not(.locked):active,.cs:active{scale:.94;filter:brightness(.9)}
+.cc:active,.cq:active,#list li:active{scale:.985;filter:brightness(.92)}
+.cc,.cq,.slot,.cs,#list li{transition:scale .14s var(--ease-out),filter .16s,background-color .16s,border-color .16s,box-shadow .16s}
+.slot:hover:not(.locked),.cs:hover{translate:0 -1px}
+.slot,.cs{transition:scale .14s var(--ease-out),translate .16s var(--ease-out),filter .16s,background-color .16s,border-color .16s}
+#spd button.on,#vPol[aria-pressed=true]{box-shadow:0 0 0 1px rgba(255,210,122,.35)}
+
+/* HUD counters: scale about the left edge so a flash does not shift the layout */
+#res b{display:inline-block;transform-origin:left center;will-change:transform}
+
+/* floating +N popups (projected onto provinces each frame) */
+#fxl{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+.fxp{position:absolute;left:0;top:0;display:none;font:700 21px "Space Grotesk",system-ui,sans-serif;white-space:nowrap;color:#8dffb0;-webkit-text-stroke:4px #0b1626;paint-order:stroke fill;letter-spacing:.01em;will-change:transform,opacity}
+.fxp.mat{color:#8fc7ff;font-size:16px}
+.fxp.trade{color:#dcbcff}
+
+/* war / peace: edge vignette + slide-in banner */
+#fxVig{position:fixed;inset:0;z-index:11;pointer-events:none;opacity:0}
+#fxBanner{position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top,0px));z-index:12;transform:translate(-50%,0);min-width:min(440px,calc(100% - 28px));padding:12px 34px;box-sizing:border-box;text-align:center;pointer-events:none;color:#fff;border-top:1px solid rgba(255,255,255,.35);border-bottom:1px solid rgba(255,255,255,.2);box-shadow:0 8px 28px rgba(0,0,0,.55)}
+#fxBanner[hidden]{display:none}
+#fxBanner b{display:block;font-size:22px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+#fxBanner small{display:block;margin-top:3px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.85}
+#fxBanner.war{background:linear-gradient(90deg,rgba(90,6,6,0),rgba(140,14,14,.94) 16%,rgba(140,14,14,.94) 84%,rgba(90,6,6,0));border-top-color:rgba(255,120,100,.7)}
+#fxBanner.peace{background:linear-gradient(90deg,rgba(8,70,64,0),rgba(18,110,100,.94) 16%,rgba(18,110,100,.94) 84%,rgba(8,70,64,0));border-top-color:rgba(140,240,220,.7)}
+
+/* victory / defeat stats (numbers count up in js/24-juice.js) */
+.fxStats{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:0 0 18px}
+.fxStats div{min-width:76px;padding:8px 12px;background:rgba(63,138,120,.14);border:1px solid rgba(140,180,230,.22);border-radius:8px;animation:jPop .5s var(--ease-spring) both}
+.fxStats b{display:inline-block;font-size:22px;font-weight:600;color:#fff;font-variant-numeric:tabular-nums}
+.fxStats small{display:block;margin-top:1px;font-size:11px;letter-spacing:.04em;color:var(--dim)}
+
+/* reduced motion: follows html[data-motion] (set by js/25-access.js from the OS setting or the Settings choice) */
+html[data-motion="reduce"] #prov,html[data-motion="reduce"] #card,html[data-motion="reduce"] #troop,html[data-motion="reduce"] #provDrawer,html[data-motion="reduce"] .modal,html[data-motion="reduce"] .modal>.mbox,html[data-motion="reduce"] #over,html[data-motion="reduce"] #won,html[data-motion="reduce"] #settings,html[data-motion="reduce"] #overBox,html[data-motion="reduce"] #wonBox,html[data-motion="reduce"] #wonBox h2,html[data-motion="reduce"] #overBox h2,html[data-motion="reduce"] .fxStats div{animation:none!important}
+html[data-motion="reduce"] #cities,html[data-motion="reduce"] #mapctl{transition:none}
+html[data-motion="reduce"] button:not(:disabled):active,html[data-motion="reduce"] .slot:active,html[data-motion="reduce"] .cs:active,html[data-motion="reduce"] .cc:active,html[data-motion="reduce"] .cq:active{scale:1}
+html[data-motion="reduce"] .slot:hover,html[data-motion="reduce"] .cs:hover{translate:none}
+html[data-motion="reduce"] #units .cfxd span.dying{animation:jFade .45s ease-out reverse both}
+
+/* settings: segmented choices (same look as the language buttons) */
+.segOpts{display:flex;gap:4px}
+.segOpts button{font:inherit;font-size:13px;padding:7px 12px;color:var(--dim);background:none;border:1px solid rgba(140,180,230,.28);border-radius:7px;cursor:pointer}
+.segOpts button:hover,.segOpts button:focus-visible{color:var(--fg);outline:1px solid rgba(140,180,230,.5)}
+.segOpts button[aria-pressed="true"]{color:#fff;background:#2b66a8;border-color:#2b66a8}
+#a11yBox .setRow{flex-wrap:wrap}

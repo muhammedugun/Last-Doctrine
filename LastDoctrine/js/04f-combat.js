@@ -115,6 +115,8 @@ function cbRound(){
   cbScan();var all=[];
   UNITS_ON.forEach(function(a){if(a._cb)a._cb.forEach(function(e){all.push(e);});});
   UNITS_ON.forEach(function(a){if(a.uid==='missile_launcher'&&a._cb&&a._cb.length&&a._ctr&&typeof lrAdd==='function')lrAdd(a,a._ctr);});
+  /* muzzle flash + tracer (21a-combat-fx.js): one per firing unit, aimed at the splash centre or the single target; missile launchers have their own effects (lrAdd) */
+  if(typeof cfxFire==='function')UNITS_ON.forEach(function(a){if(a._cb&&a._cb.length&&a.uid!=='missile_launcher')cfxFire(a,a._ctr||a._cb[0].x);});
   UNITS_ON.forEach(function(a){if(a._cb&&a._cb.length&&RANGED_FIRE[a.uid])a.cd=RANGED_FIRE[a.uid].cd;});   /* salvo fired: start reloading */
   var fired=[];UNITS_ON.forEach(function(a){if(a.fireAt&&!(a.cd>0&&!a._cb)){fired.push(a);}});
   /* missile launcher salvos: damage lands when the missile hits (after its flight time), not at launch */

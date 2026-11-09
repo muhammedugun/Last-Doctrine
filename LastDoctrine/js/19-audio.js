@@ -14,6 +14,7 @@ try{var sv=JSON.parse(localStorage.getItem('ld_audio')||'null');if(sv)for(var k 
 function save(){try{localStorage.setItem('ld_audio',JSON.stringify(S));}catch(e){}}
 
 var MTRIM=.38;   /* music headroom trim: keeps combat SFX audible over the score */
+var pj=1,vj=1,rg=1,CB=null;   /* per-play pitch / volume jitter, reverb-send scale, spatial bus (set by play(), read by tone/noise) */
 var ctx=null,master,comp,musicBus,musicFlt,sfxBus,revIn,nbuf,mRevIn,vibG,vibG2,ready=false;
 
 /* ---------- engine ---------- */
@@ -60,20 +61,20 @@ document.addEventListener('visibilitychange',function(){if(!ctx)return;if(docume
 function env(g,t,a,d,v){g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d);}
 function tone(o){
   var t=o.t||ctx.currentTime,a=o.a||.005,osc=ctx.createOscillator(),g=ctx.createGain(),out=g;
-  osc.type=o.type||'sine';osc.frequency.setValueAtTime(o.f,t);
-  if(o.f2)osc.frequency.exponentialRampToValueAtTime(o.f2,t+a+o.d);
+  osc.type=o.type||'sine';osc.frequency.setValueAtTime(o.f*pj,t);
+  if(o.f2)osc.frequency.exponentialRampToValueAtTime(o.f2*pj,t+a+o.d);
   if(o.det)osc.detune.value=o.det;
-  env(g,t,a,o.d,o.v==null?.3:o.v);
+  env(g,t,a,o.d,(o.v==null?.3:o.v)*vj);
   if(o.lp){var fl=ctx.createBiquadFilter();fl.type='lowpass';fl.frequency.value=o.lp;osc.connect(fl);fl.connect(g);}else osc.connect(g);
-  g.connect(o.bus||sfxBus);if(o.rev){var r=ctx.createGain();r.gain.value=o.rev;g.connect(r);r.connect(o.revBus||revIn);}
+  g.connect(o.bus||CB||sfxBus);if(o.rev){var r=ctx.createGain();r.gain.value=o.rev*rg;g.connect(r);r.connect(o.revBus||revIn);}
   osc.start(t);osc.stop(t+a+o.d+.06);
 }
 function noise(o){
   var t=o.t||ctx.currentTime,a=o.a||.003,src=ctx.createBufferSource(),fl=ctx.createBiquadFilter(),g=ctx.createGain();
-  src.buffer=nbuf;src.loop=true;fl.type=o.type||'lowpass';fl.frequency.setValueAtTime(o.f,t);fl.Q.value=o.q||.8;
-  if(o.f2)fl.frequency.exponentialRampToValueAtTime(o.f2,t+a+o.d);
-  env(g,t,a,o.d,o.v==null?.3:o.v);src.connect(fl);fl.connect(g);g.connect(o.bus||sfxBus);
-  if(o.rev){var r=ctx.createGain();r.gain.value=o.rev;g.connect(r);r.connect(o.revBus||revIn);}
+  src.buffer=nbuf;src.loop=true;fl.type=o.type||'lowpass';fl.frequency.setValueAtTime(o.f*pj,t);fl.Q.value=o.q||.8;
+  if(o.f2)fl.frequency.exponentialRampToValueAtTime(o.f2*pj,t+a+o.d);
+  env(g,t,a,o.d,(o.v==null?.3:o.v)*vj);src.connect(fl);fl.connect(g);g.connect(o.bus||CB||sfxBus);
+  if(o.rev){var r=ctx.createGain();r.gain.value=o.rev*rg;g.connect(r);r.connect(o.revBus||revIn);}
   src.start(t,Math.random()*1.5);src.stop(t+a+o.d+.06);
 }
 function brass(m,t,d,v){tone({f:hz(m),type:'sawtooth',t:t,a:.05,d:d,v:v,lp:2000,rev:.5});tone({f:hz(m),type:'sawtooth',det:9,t:t,a:.06,d:d,v:v*.7,lp:1500,rev:.5});}
@@ -81,6 +82,7 @@ function bell(m,t,d,v){tone({f:hz(m),t:t,a:.003,d:d,v:v,rev:.7});tone({f:hz(m)*2
 function boom(t,v){tone({f:95,f2:34,t:t,d:.6,v:v,type:'sine'});noise({t:t,d:.25,f:420,f2:80,v:v*.7});}
 function explode(sz,t){
   t=t||ctx.currentTime;
+  if(sz>=.7)duck(.38*Math.min(1,sz),Math.max(0,(t-ctx.currentTime)*1000));
   noise({t:t,d:.25+.7*sz,f:2600*(.5+sz),f2:90,v:.5*sz+.1,rev:.35});
   tone({f:120,f2:34,t:t,d:.3+.4*sz,v:.55*sz+.1});
   for(var i=0;i<2+Math.round(sz*3);i++)noise({t:t+.05+Math.random()*.45*sz,d:.05+Math.random()*.08,f:3000,type:'highpass',v:.06});
@@ -125,11 +127,35 @@ var FX={
 var MIN={click:25,select:60,unit:60,move:80,hit:140,gun:110,destroyed:90,strike:100,ready:250,speed:60,deny:120,built:300,war:1500,peace:1500,capture:600,lost:600};
 var lastT={};
 var COMBAT_SND={hit:1,gun:1,destroyed:1,strike:1},COMBAT_SND_ZOOM=2.2;   /* camera distance above which combat sounds are silent */
-function play(name,v){
+/* repeated sounds get a small random pitch (+-p) and volume (down to 1-v) each time so they stop sounding machine-gunned */
+var RND={click:[.07,.18],select:[.04,.1],unit:[.05,.14],move:[.05,.14],deny:[.04,.12],queue:[.03,.1],cancel:[.04,.1],speed:[.03,.1],gun:[.12,.3],hit:[.1,.25],destroyed:[.06,.15],strike:[.05,.12]};
+/* where a world point sits relative to the view: gain (centre loud, edges quiet, far side muffled), stereo pan, low-pass cutoff */
+var sv=null;
+function spatial(p){
+  if(!sv)sv=new THREE.Vector3();
+  var DR=.017453293,lo=p.lon*DR,la=p.lat*DR,cl=Math.cos(la),z=camera.position.z;
+  sv.set(cl*Math.cos(lo),Math.sin(la),-cl*Math.sin(lo)).applyMatrix4(spin.matrixWorld);
+  var back=sv.z<=1/z+.02;sv.project(camera);
+  var d=Math.min(2,Math.hypot(sv.x,sv.y*.85)),zg=1-.45*Math.min(1,Math.max(0,(z-1.3)/.9)),g=(1-.6*Math.min(1,d/1.2))*zg;
+  if(d>1)g*=Math.max(0,1-(d-1)*1.4);
+  if(back)g*=.2;
+  return{g:g,pan:Math.max(-.9,Math.min(.9,sv.x*.9)),lp:back?900:Math.max(1800,16000-d*9000)};
+}
+function play(name,v,pos){
   if(!ready||S.mute||!FX[name]||document.hidden)return;
   if(COMBAT_SND[name]&&camera.position.z>COMBAT_SND_ZOOM)return;   /* combat sounds only when zoomed in */
+  var sp=pos&&COMBAT_SND[name]?spatial(pos):null;
+  if(sp&&sp.g<.04)return;                                            /* too far away to hear */
   var now=performance.now(),mn=MIN[name]||0;if(now-(lastT[name]||-1e9)<mn)return;lastT[name]=now;
+  var rn=RND[name];if(rn){pj=1+(Math.random()*2-1)*rn[0];vj=1-Math.random()*rn[1];}
+  if(sp){
+    var g=ctx.createGain(),out=g;g.gain.value=sp.g;rg=sp.g;
+    var lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=sp.lp;g.connect(lp);out=lp;
+    if(ctx.createStereoPanner){var pn=ctx.createStereoPanner();pn.pan.value=sp.pan;out.connect(pn);out=pn;}
+    out.connect(sfxBus);CB=g;
+  }
   try{FX[name](v);}catch(e){}
+  pj=vj=rg=1;CB=null;
 }
 
 /* ---------- music (audio files in /audio) ---------- */
@@ -145,8 +171,12 @@ var TRACKS=[
 var MUFFLE=.3,mufMul=1,LIVE=[];
 function baseVol(){return S.mute?0:Math.min(1,S.master*S.music);}
 /* per-track fade multiplier f -> tgt; volume = baseVol * muffle * f */
+var duckMul=1,duckTgt=1,duckUntil=0;
+/* big explosion: the music dips (fast attack, ~0.7 s release) so the blast reads over the score */
+function duck(amt,delayMs){setTimeout(function(){duckTgt=Math.min(duckTgt,1-amt);duckUntil=Math.max(duckUntil,performance.now()+420+amt*600);},delayMs||0);}
 function vtick(){
-  var dt=.05,bv=baseVol()*mufMul;
+  var dt=.05;if(performance.now()>duckUntil)duckTgt=1;duckMul+=(duckTgt-duckMul)*(duckTgt<duckMul?.45:.07);
+  var bv=baseVol()*mufMul*duckMul;
   for(var i=LIVE.length-1;i>=0;i--){
     var c=LIVE[i];
     if(c.f<c.tgt)c.f=Math.min(c.tgt,c.f+dt/(c.rate||1));else if(c.f>c.tgt)c.f=Math.max(c.tgt,c.f-dt/(c.rate||1));
@@ -315,13 +345,13 @@ wrapFn('transferProvince',function(o){return function(r,to){var from=OWNER[r],ok
   try{if(ok){if(to===me)play('capture');else if(from===me)play('lost');}}catch(e){}return ok;};});
 /* units destroyed */
 wrapFn('damageTroop',function(o){return function(id){var m=troopOf(id),r=o.apply(this,arguments);
-  try{if(r&&m&&m.hp<=.0001&&mine(m))play('destroyed');}catch(e){}return r;};});
+  try{if(r&&m&&m.hp<=.0001&&mine(m))play('destroyed',undefined,{lon:m.lon,lat:m.lat});}catch(e){}return r;};});
 /* combat rounds: gunfire / explosions only for fights involving the player's side or units currently visible */
 wrapFn('cbRound',function(o){return function(){var r=o.apply(this,arguments);
-  try{var n=0,big=0;UNITS_ON.forEach(function(a){if(!a._cb||!a._cb.length)return;
-    if(mine(a)||a._cb.some(function(e){return mine(e.x);})){n++;if(a._cb.length>1||(a.cp||1)>3||sOf(a).fm==='a')big++;}});
-    if(n){var v=Math.min(1,n/5);play(big?'hit':'gun',v);if(big&&Math.random()<.5)play('gun',v);}}catch(e){}return r;};});
-wrapFn('airStrike',function(o){return function(m){var r=o.apply(this,arguments);try{if(mine(m))play('strike');}catch(e){}return r;};});
+  try{var n=0,big=0,bg=-1,best=null;UNITS_ON.forEach(function(a){if(!a._cb||!a._cb.length)return;
+    if(mine(a)||a._cb.some(function(e){return mine(e.x);})){n++;var q=spatial(a).g;if(q>bg){bg=q;best=a;}if(a._cb.length>1||(a.cp||1)>3||sOf(a).fm==='a')big++;}});
+    if(n){var v=Math.min(1,n/5),P=best?{lon:best.lon,lat:best.lat}:null;play(big?'hit':'gun',v,P);if(big&&Math.random()<.5)play('gun',v,P);}}catch(e){}return r;};});
+wrapFn('airStrike',function(o){return function(m){var r=o.apply(this,arguments);try{if(mine(m))play('strike',undefined,{lon:m.lon,lat:m.lat});}catch(e){}return r;};});
 /* construction / research finished (advanceProduction runs every frame) */
 (function(){
   var lvSum=-1,rsN=-1;

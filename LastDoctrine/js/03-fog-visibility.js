@@ -49,12 +49,12 @@ function unitsClear(){selU=0;selG=[];if(routesEl)routesEl.innerHTML='';UNITS_ON.
 /* camera distance above which unit icons are hidden entirely (zoom range 1.025 .. 3.0; start view 3.0) */
 var UNIT_ICON_ZOOM=2.6;
 function unitsDraw(){
-  if(!UNITS_ON.length){if(routesEl&&routesEl.innerHTML)routesEl.innerHTML='';return;}
+  if(!UNITS_ON.length&&!(typeof cfxBusy==='function'&&cfxBusy())){if(routesEl&&routesEl.innerHTML)routesEl.innerHTML='';return;}
   spin.updateMatrixWorld(true);var Wd=window.innerWidth,Hd=window.innerHeight,zmin=1/camera.position.z+.02,DR=.017453293;
   UNITS_ON.forEach(function(m){
     var on=false;
     if(m.shown&&camera.position.z<=UNIT_ICON_ZOOM){var lo=m.lon*DR,la=m.lat*DR,cl=Math.cos(la);uv3.set(cl*Math.cos(lo),Math.sin(la),-cl*Math.sin(lo)).applyMatrix4(spin.matrixWorld);
-      if(uv3.z>zmin){uv3.project(camera);m.el.style.transform='translate('+((uv3.x*.5+.5)*Wd).toFixed(1)+'px,'+((-uv3.y*.5+.5)*Hd).toFixed(1)+'px) translate(-50%,-50%)';on=true;}}
+      if(uv3.z>zmin){uv3.project(camera);m.el.style.transform='translate('+((uv3.x*.5+.5)*Wd).toFixed(1)+'px,'+((-uv3.y*.5+.5)*Hd).toFixed(1)+'px) translate(-50%,-50%)'+(typeof juiceUnitXf==='function'?juiceUnitXf(m):'');on=true;}}
     if(on&&!m.vis){m.el.style.display='block';m.vis=true;}else if(!on&&m.vis){m.el.style.display='none';m.vis=false;}
   });
   /* route lines: only for visible (shown) troops; the route of a foreign troop outside our sight is not drawn */
@@ -64,11 +64,17 @@ function unitsDraw(){
   UNITS_ON.forEach(function(m){
     if(!m.shown||!m.dest)return;
     var d='',pen=false,pts=[m].concat(m.path&&m.path.length?m.path:[m.dest]);
-    for(var k=0;k<pts.length-1;k++){var P=pts[k],Q=pts[k+1],dl=llDelta(P.lon,Q.lon),N=Math.max(2,Math.min(32,Math.ceil(kmBetween(P,Q)/100)));
-      for(var i=(k?1:0);i<=N;i++){var t=i/N,lo=(P.lon+dl*t)*DR,la=(P.lat+(Q.lat-P.lat)*t)*DR,cl=Math.cos(la);
+    /* a fresh order draws the line in from the unit (routeDrawFrac, 21c-order-fx.js): only the first fr of the route length is drawn */
+    var fr=typeof routeDrawFrac==='function'?routeDrawFrac(m):1,lim=0,cum=0,tip=null;
+    if(fr<1){for(var q=0;q<pts.length-1;q++)lim+=kmBetween(pts[q],pts[q+1]);lim*=fr;}
+    for(var k=0;k<pts.length-1;k++){var P=pts[k],Q=pts[k+1],dl=llDelta(P.lon,Q.lon),N=Math.max(2,Math.min(32,Math.ceil(kmBetween(P,Q)/100))),tmax=1;
+      if(fr<1){var L=kmBetween(P,Q);if(k&&cum>=lim)break;tmax=L>0?Math.max(0,Math.min(1,(lim-cum)/L)):1;cum+=L;}
+      for(var i=(k?1:0);i<=N;i++){var t=Math.min(i/N,tmax),lo=(P.lon+dl*t)*DR,la=(P.lat+(Q.lat-P.lat)*t)*DR,cl=Math.cos(la);
         uv3.set(cl*Math.cos(lo),Math.sin(la),-cl*Math.sin(lo)).applyMatrix4(spin.matrixWorld);
-        if(uv3.z>zmin){uv3.project(camera);d+=(pen?'L':'M')+((uv3.x*.5+.5)*Wd).toFixed(1)+' '+((-uv3.y*.5+.5)*Hd).toFixed(1);pen=true;}else pen=false;}}
+        if(uv3.z>zmin){uv3.project(camera);var sx=(uv3.x*.5+.5)*Wd,sy=(-uv3.y*.5+.5)*Hd;d+=(pen?'L':'M')+sx.toFixed(1)+' '+sy.toFixed(1);pen=true;tip=[sx,sy];}else pen=false;
+        if(t>=tmax&&tmax<1)break;}}
     if(d)h+='<path d="'+d+'" stroke="'+(m.own===me?'#8cc0f5':isAlly(m.own)?'#8fe0a8':'#f0a0a0')+'"/>';
+    if(fr<1&&tip)h+='<circle cx="'+tip[0].toFixed(1)+'" cy="'+tip[1].toFixed(1)+'" r="4" style="fill:#fff;stroke:#8cc0f5;stroke-width:2;stroke-dasharray:none"/>';   /* bright head of the line while it draws in */
   });
   /* range rings of the selected troop: attack range (ar, red dashed) and vision range (vr, blue) */
   var sm=selU?UNITS_ON.find(function(x){return x.id===selU;}):null;
@@ -77,6 +83,7 @@ function unitsDraw(){
     /* operational range of an airplane/UAV: max distance from its base (m.base), centred on the base */
     if(isJet(sm)&&su.mr>0&&sm.base)h+=rangeRing(sm.base,su.mr,'mr',Wd,Hd,zmin);}}
   if(typeof lrSvg==='function')h+=lrSvg(Wd,Hd,zmin);
+  if(typeof cfxSvg==='function')h+=cfxSvg(Wd,Hd,zmin);   /* combat juice: muzzle flashes, impacts, damage numbers, explosions (21a-combat-fx.js) */
   if(routesEl.innerHTML!==h)routesEl.innerHTML=h;
 }
 /* geodesic circle of radius km around a troop, projected onto the screen; parts behind the globe are skipped (no fill then) */

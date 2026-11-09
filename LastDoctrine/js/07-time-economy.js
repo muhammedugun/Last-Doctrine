@@ -19,7 +19,7 @@ function timeStop(){tOn=false;clockEl.hidden=true;}
 function tickTime(){
   var now=performance.now(),dt=Math.min((now-tLast)/1000,.5);tLast=now;
   if(!tOn||tPaused)return;
-  var dh=dt*tSpeed*TIME_SCALE;tH+=dh;
+  var dh=dt*tSpeed*TIME_SCALE*(typeof juiceTime==='function'?juiceTime():1);tH+=dh;
   while(tH>=(tWeek+1)*ECON.weekHours){tWeek++;weeklyTrade();}
   if(me>=0&&!DEAD[me]){var inc=income(me);ECO.money+=dh*inc.money;ECO.mat+=dh*inc.mat;ECO.rp+=dh*inc.rp;ECO.man=Math.min(inc.cap,ECO.man+dh*inc.man);drawRes(inc);advanceProduction(dh);}
   advanceTroops(dh);advanceCapture(dh);

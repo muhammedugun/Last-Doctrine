@@ -1,8 +1,3 @@
 -Oyunda hem tek oyunculu mod hem de çok oyunculu mod olacak. Şuan zaten tek oyunculu mod var. Çok oyunculu modu da ekle. Çok oyunculu mod peer to peer mantığında olacak yani bir oyuncu bir host olarak bir oda açacak, arkadaşı da onun odasına girecek ve sonra host oyunu başlatacak.
--Oyundaki 2024 gerçek dünya senaryosuna terrorist gruplar eklenecek. Bu gruplar 2024 dünyasının gerçekliğine göre olacak yani hayali terör grupları değil gerçek terör grupları olacak ve gerçek konumlarında olacaklar. Bunların yapay zekası daha saldırgan olacaklar ve gerçek dünyadaki gibi bazı ülkeler bu terör gruplarını sahiplenmiş yani kukla olarak kullanıyor olacak. Örneğin Amerika ypg'i besliyor onu kukla olarak kullanıyor.
--Oyundaki 2024 gerçek dünya senaryosunda israil bir ülke değil bir terrorist grup olacak ve abd onu destekleyen devlet olacak.
--2024 gerçek dünya senaryosunda devletlerin amacı gerçek dünyadaki gibi olacak yani yapay zekası buna göre olacak. Örneğin israilin amacı ortadoğuyu ele geçirmek olacak. Rusya Ukraynayı ele geçirmek isteyecek, Avrupa devletleri Rusyayı avrupadan uzak tutmak isteyecek.
--Bu oyunu game feel ve game juice açısından nasıl daha iyi hale getirebiliriz?
 -Oyunun şuanki görsel stilini beğenmiyorum, bu oyuna nasıl bir tema ve görsel stil uygun olur?
--Oyundaki müzikler iyi değil bu müzikler kaldırılsın yerine daha iyi müzikler eklensin.
--Oyunda müzik oynatma kısmı olsun, oyuncu isterse müziği duraklatabilir, önceki yada sonraki müziğe geçebilir.
+-Arayüzde sağ üstte müzik oynatma kısmı ile oyun hızı kontrolü kısmı üst üste bindiği için oyuncu oyun hızını ayarlayamıyor. Bu sorun düzeltilsin.

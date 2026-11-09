@@ -117,7 +117,7 @@ function advanceProduction(dh){
     if(pv.pen){pv.pen.el=(pv.pen.el||0)+dh;if(penOf(pv)<=0)pv.pen=null;}
     if(OWNER[r]!==me)return;
     for(var i=pv.cons.length-1;i>=0;i--){var c=pv.cons[i];c.left-=dh;
-      if(c.left<=0){pv.cons.splice(i,1);if(c.to===1)pv.buildings.push({t:c.t,l:1,q:[],p:0});else{var o=bldOf(r,c.t);if(o)o.l=c.to;}ch=true;}}
+      if(c.left<=0){pv.cons.splice(i,1);if(c.to===1)pv.buildings.push({t:c.t,l:1,q:[],p:0});else{var o=bldOf(r,c.t);if(o)o.l=c.to;}ch=true;if(typeof juiceBump==='function')juiceBump(r,c.t);}}
     var e=eff(r);
     pv.buildings.forEach(function(o){
       if(!o.q.length)return;

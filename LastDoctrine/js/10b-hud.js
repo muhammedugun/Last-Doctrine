@@ -62,10 +62,10 @@ function renderProv(force){
   var sl='';
   if(own){
     pv.buildings.forEach(function(o){var b=bOf(o.t),up=consOf(r,o.t);
-      sl+='<button type="button" class="slot built" data-open="1" title="'+esc(b.n)+'">'+ico(o.t)+'<span class="sn">'+esc(b.n)+'</span>'+pips(o.l)+(up?'<span class="pb"><u data-b="sb'+o.t+'"></u></span>':'')+'</button>';
+      sl+='<button type="button" class="slot built" data-bt="'+o.t+'" data-open="1" title="'+esc(b.n)+'">'+ico(o.t)+'<span class="sn">'+esc(b.n)+'</span>'+pips(o.l)+(up?'<span class="pb"><u data-b="sb'+o.t+'"></u></span>':'')+'</button>';
       if(up)dynRow(dyn,'sb'+o.t,1-up.left/up.tot,'');});
     pv.cons.forEach(function(c){if(c.to!==1)return;var b=bOf(c.t);
-      sl+='<button type="button" class="slot cons" data-open="1" title="'+esc(b.n)+'">'+ico(c.t)+'<span class="sn">'+esc(b.n)+'</span><span class="pb"><u data-b="sb'+c.t+'"></u></span></button>';
+      sl+='<button type="button" class="slot cons" data-bt="'+c.t+'" data-open="1" title="'+esc(b.n)+'">'+ico(c.t)+'<span class="sn">'+esc(b.n)+'</span><span class="pb"><u data-b="sb'+c.t+'"></u></span></button>';
       dynRow(dyn,'sb'+c.t,1-c.left/c.tot,'');});
     for(var i=usedSlots(pv);i<pv.slots;i++)sl+='<button type="button" class="slot empty" data-open="1" title="'+TX('Bina kur','Construct')+'"><span class="plus">+</span></button>';
   }else if(seen){for(var j=0;j<pv.slots;j++)sl+='<div class="slot locked"><span class="plus">?</span></div>';}
@@ -106,10 +106,10 @@ function ctChips(r){var y=ctYield(r);return ['money','mat','rp'].filter(function
 function ctSlots(r,dyn){
   var pv=PROV[r],h='';
   pv.buildings.forEach(function(o){var b=bOf(o.t),up=consOf(r,o.t),pr=o.q&&o.q.length?unitOf(o.q[0].u):null,k='k'+r+'-b'+o.t;
-    h+='<button type="button" class="cs built'+(pr?' prod':'')+(up?' upg':'')+'" data-r="'+r+'" data-open="1" title="'+esc(b.n)+(pr?' · '+esc(pr.n):'')+'">'+ico(o.t)+pips(o.l)+(up||pr?'<span class="pb"><u data-b="'+k+'"></u></span>':'')+'</button>';
+    h+='<button type="button" class="cs built'+(pr?' prod':'')+(up?' upg':'')+'" data-r="'+r+'" data-bt="'+o.t+'" data-open="1" title="'+esc(b.n)+(pr?' · '+esc(pr.n):'')+'">'+ico(o.t)+pips(o.l)+(up||pr?'<span class="pb"><u data-b="'+k+'"></u></span>':'')+'</button>';
     if(up)dynRow(dyn,k,1-up.left/up.tot,'');else if(pr)dynRow(dyn,k,o.p/pr.t,'');});
   pv.cons.forEach(function(c){if(c.to!==1)return;var b=bOf(c.t),k='k'+r+'-c'+c.t;
-    h+='<button type="button" class="cs cons" data-r="'+r+'" data-open="1" title="'+esc(b.n)+'">'+ico(c.t)+'<span class="pb"><u data-b="'+k+'"></u></span></button>';dynRow(dyn,k,1-c.left/c.tot,'');});
+    h+='<button type="button" class="cs cons" data-r="'+r+'" data-bt="'+c.t+'" data-open="1" title="'+esc(b.n)+'">'+ico(c.t)+'<span class="pb"><u data-b="'+k+'"></u></span></button>';dynRow(dyn,k,1-c.left/c.tot,'');});
   for(var i=usedSlots(pv);i<pv.slots;i++)h+='<button type="button" class="cs empty" data-r="'+r+'" data-open="1" title="'+TX('Bina kur','Construct')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4M6 4h11l-3 4 3 4H6"/></svg></button>';
   return h;
 }

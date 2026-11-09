@@ -37,7 +37,7 @@ function unitIcon(uid){return '<svg viewBox="0 0 32 24" aria-hidden="true" fill=
 function unitBadge(m,extra){
   var hp=Math.max(0,Math.min(100,100*m.hp/(m.max||1))),pips='';
   for(var i=0;i<Math.min(m.lv||1,5);i++)pips+='<b></b>';
-  return '<em class="ic">'+unitIcon(m.uid)+'</em><u class="pp">'+pips+'</u><s class="hb"><i style="width:'+hp.toFixed(0)+'%"></i></s>'+(extra||'');
+  return '<em class="ic">'+unitIcon(m.uid)+'</em><u class="pp">'+pips+'</u><s class="hb"><i class="gh" style="width:'+hp.toFixed(0)+'%"></i><i style="width:'+hp.toFixed(0)+'%"></i></s>'+(extra||'');
 }
 bLabel=function(m){
   var u=unitOf(m.uid);
