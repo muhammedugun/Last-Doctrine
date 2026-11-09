@@ -10,6 +10,11 @@ function lrSlerp(a,b,w,f){
   var s=Math.sin(w),k1=Math.sin((1-f)*w)/s,k2=Math.sin(f*w)/s;
   return[a[0]*k1+b[0]*k2,a[1]*k1+b[1]*k2,a[2]*k1+b[2]*k2];
 }
+/* flight time (ms, real time) of a salvo from m to point c - the same formula the effect uses; damage is applied when the missile lands */
+function lrFlightMs(m,c){
+  var A=lrVec(m.lon,m.lat),B=lrVec(c.lon,c.lat),dot=Math.max(-1,Math.min(1,A[0]*B[0]+A[1]*B[1]+A[2]*B[2])),km=Math.acos(dot)*6371;
+  return m.lv>=3?600+km*.28:900+km*.55;
+}
 function lrAdd(m,c){
   var a={lon:m.lon,lat:m.lat},b={lon:c.lon,lat:c.lat};
   if(!(m.shown||(m._cb&&m._cb[0]&&m._cb[0].x.shown)||m.own===me))return;      /* only strikes the player can see */

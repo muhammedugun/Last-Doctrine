@@ -1,11 +1,8 @@
 -Oyunda hem tek oyunculu mod hem de çok oyunculu mod olacak. Şuan zaten tek oyunculu mod var. Çok oyunculu modu da ekle. Çok oyunculu mod peer to peer mantığında olacak yani bir oyuncu bir host olarak bir oda açacak, arkadaşı da onun odasına girecek ve sonra host oyunu başlatacak.
--Oyunda zaman biraz daha yavaş aksın: x1 hızda gerçek 1 saniye = oyunda 30 dakika olsun.
--Balistik füze rampası gibi menzilli birliklerde otomatik saldırı varsayılan olarak açık olacak.
--Balistik füze rampası gibi menzilli birliklerde saldırı soğuma süresi yani bir sonraki saldırıyı yapana kadar geçen süre artırılsın.
--Oyunda 2 türlü senaryo modu olacak. Biri oyunun şuanki senaryosu diğeri de gerçek dünyada 2024 yılındaki ülkelerin birbiriyle olan ilişkisini taklit eden 2024 dünya senaryosu olacak. Örneğin oyun başlarken Ukrayna-Rusya savaş halindeyken başlayacak. Amerika israil ile ittifak halinde olacak. Bunun gibi ülkelerin ilişkileri 2024'te gerçek dünyadaki ilişkiler gibi olacak. Ülkelerin birbirine olan güvenirliği de yine 2024'teki gerçek dünyadaki gibi olacak.
--Belli bir alandaki birlikleri topluca seçebilme eklensin. Ayrıca Control + Mouse Sol tık ile de tek tek birlikleri gruplayarak seçmek de olsun
--Denizdeki rotalar şuanda çok mantıksız, düzeltilsin.
--Oyun başlangıcında her ülkenin ülke gücüne göre belli başlı ana eyaletlerinde 1. seviye hava üssü olsun. Örneğin zayıf bir ülkede 1 hava üssü varken güçlü bir ülkede 3 tane hava üssü olacak. Ülkelere oyun başında belli sayıda bazı birimler veriyor, eğer ki bir ülkeye bir uçak verilecekse o uçak hava üssü olan eyalette olsun.
--Bir askeri bir düşman eyaletine gönderirkenki yol bulma algoritması daha akıllıca olmalı: Şuanda algoritma muhtemelen sadece en kısa yolu bulmaya yönelik çalışıyor ama benim istediğim şey şu: eğer ki askerimi düşman eyaletine herhangi bir ülkeden askeri geçiş hakkı istemek zorunda kalmadan yani ya kendi sınırlarım üzerinden ya da askeri geçiş hakkına sahip olduğum bir ülkenin sınırları üzerinden geçirebileceğim bir yol varsa algoritma öncelik olarak bu yolu kullanmalı.
--Yunanistanın "Batı Yunanistan" eyaletinin merkez noktasında iki sıkıntı var: Birincisi merkez nokta deniz üzerinde gibi gözüküyor. İkincisi de yunanista ile savaştayken ve birliklerim o eyaletteyken ve eyalette hiç düşman birliği olmamasına rağmen nedense o eyaleti yine de ele geçiremiyorum. Oyunda buna benzer başka yerlerde, eyaletlerde benzer bir sorun varsa o yerlerdeki sorunları da düzelt.
--Yakınlaştırma yani zoomin yaptığım zaman mouse nerenin üzerindeyse oraya doğru yakınlaştırma yapsın.
+-Oyundaki 2024 gerçek dünya senaryosuna terrorist gruplar eklenecek. Bu gruplar 2024 dünyasının gerçekliğine göre olacak yani hayali terör grupları değil gerçek terör grupları olacak ve gerçek konumlarında olacaklar. Bunların yapay zekası daha saldırgan olacaklar ve gerçek dünyadaki gibi bazı ülkeler bu terör gruplarını sahiplenmiş yani kukla olarak kullanıyor olacak. Örneğin Amerika ypg'i besliyor onu kukla olarak kullanıyor.
+-Oyundaki 2024 gerçek dünya senaryosunda israil bir ülke değil bir terrorist grup olacak ve abd onu destekleyen devlet olacak.
+-2024 gerçek dünya senaryosunda devletlerin amacı gerçek dünyadaki gibi olacak yani yapay zekası buna göre olacak. Örneğin israilin amacı ortadoğuyu ele geçirmek olacak. Rusya Ukraynayı ele geçirmek isteyecek, Avrupa devletleri Rusyayı avrupadan uzak tutmak isteyecek.
+-Bu oyunu game feel ve game juice açısından nasıl daha iyi hale getirebiliriz?
+-Oyunun şuanki görsel stilini beğenmiyorum, bu oyuna nasıl bir tema ve görsel stil uygun olur?
+-Oyundaki müzikler iyi değil bu müzikler kaldırılsın yerine daha iyi müzikler eklensin.
+-Oyunda müzik oynatma kısmı olsun, oyuncu isterse müziği duraklatabilir, önceki yada sonraki müziğe geçebilir.

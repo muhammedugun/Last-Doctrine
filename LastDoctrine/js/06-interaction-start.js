@@ -2,6 +2,25 @@
 var pts=new Map(),lx=0,ly=0,vx=0,vy=0,pinch=0,dragging=false,touched=false,down=null;
 function touch(){if(!touched){touched=true;hintEl.classList.add('off');}}
 function zoom(f){camera.position.z=Math.min(ZMAX,Math.max(ZMIN,camera.position.z*f));}
+/* zoom toward the point under the cursor: after the zoom the same surface point is rotated back under the cursor */
+function llUnder(cx,cy){
+  if(!earthMesh)return null;
+  var r=canvas.getBoundingClientRect();ndc.set((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height)*2+1);
+  ray.setFromCamera(ndc,camera);var hit=ray.intersectObject(earthMesh,false)[0];if(!hit)return null;
+  tmp.copy(hit.point);spin.worldToLocal(tmp);tmp.normalize();
+  return{lon:Math.atan2(-tmp.z,tmp.x),lat:Math.asin(tmp.y)};
+}
+function sceneUpd(){pivot.updateMatrixWorld(true);camera.updateMatrixWorld(true);}
+function zoomAt(f,cx,cy){
+  if(!(f<1)){zoom(f);return;}   /* only zooming IN follows the cursor; zooming out is the plain zoom */
+  sceneUpd();var p1=llUnder(cx,cy);zoom(f);if(!p1)return;
+  for(var i=0;i<4;i++){
+    sceneUpd();var p2=llUnder(cx,cy);if(!p2)return;
+    var dl=p2.lon-p1.lon;if(dl>Math.PI)dl-=2*Math.PI;else if(dl<-Math.PI)dl+=2*Math.PI;
+    spin.rotation.y+=dl;
+    pivot.rotation.x=Math.max(-1.3,Math.min(1.3,pivot.rotation.x+(p1.lat-p2.lat)));
+  }
+}
 
 var ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),tmp=new THREE.Vector3();
 function pickAt(cx,cy){
@@ -50,7 +69,7 @@ function hover(i){if(i===hoverIdx)return;hoverIdx=i;canvas.classList.toggle('pic
 var phase='select',me=-1,pend=-1,meLine=null,fly=null,ANCH=[];
 var REG_OF=COUNTRIES.map(function(){return[];});WORLD.r.forEach(function(rg,i){REG_OF[rg.c].push(i);});
 /* province system: main / side provinces. All provinces start without buildings. */
-/* CAPTURE TIME (balancing): two constants, game hours. CAP_MAIN = home/main province, CAP_SIDE = side province. At x1 speed 1 game hour = 1 real second (24 s / 12 s). Independent of troop count.
+/* CAPTURE TIME (balancing): two constants, game hours. CAP_MAIN = home/main province, CAP_SIDE = side province. At x1 speed 1 game hour = 2 real seconds (48 s / 24 s). Independent of troop count.
    Main 24, side 12. Only main provinces get a name label on the map; a side province's name shows in the card when clicked. */
 var VP_MAIN=5,VP_SIDE=1,SLOT_MAIN=5,SLOT_SIDE=2,CAP_MAIN=24,CAP_SIDE=12,SIZE_NAME=['Küçük','Orta','Büyük'],SIZE_EN=['Small','Medium','Large'];
 var PROV=WORLD.r.map(function(rg){var m=!!rg.m;return{main:m,vp:m?VP_MAIN:VP_SIDE,slots:m?SLOT_MAIN:SLOT_SIDE,cap:m?CAP_MAIN:CAP_SIDE,buildings:[],cons:[],pen:null,capT:null};});

@@ -1,12 +1,12 @@
-/* ---------- time: 1 real second = 1 game hour at x1; game starts 1 Jan 2024 00:00 ---------- */
-var T0=Date.UTC(2024,0,1),tH=0,tSpeed=1,tPaused=false,tLast=performance.now(),tShown=-1,tOn=false;
+/* ---------- time: 1 real second = 30 game minutes at x1 (TIME_SCALE = 0.5 game hours per real second); game starts 1 Jan 2024 00:00 ---------- */
+var TIME_SCALE=.5,T0=Date.UTC(2024,0,1),tH=0,tSpeed=1,tPaused=false,tLast=performance.now(),tShown=-1,tOn=false;
 var MONTHS_EN=EN_NAMES.months,MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 var clockEl=document.getElementById('clock'),cDate=document.getElementById('cDate'),cHour=document.getElementById('cHour'),
     tPauseBtn=document.getElementById('tPause'),spdBtns=document.querySelectorAll('#spd button[data-s]');
 function drawClock(){
-  var d=new Date(T0+Math.floor(tH)*3600000),h=d.getUTCHours();
+  var d=new Date(T0+Math.floor(tH*2)*1800000),h=d.getUTCHours(),mi=d.getUTCMinutes();
   cDate.textContent=d.getUTCDate()+' '+(LANG==='tr'?MONTHS:MONTHS_EN)[d.getUTCMonth()]+' '+d.getUTCFullYear();
-  cHour.textContent=TX('Saat ','')+(h<10?'0':'')+h+':00 UTC';
+  cHour.textContent=TX('Saat ','')+(h<10?'0':'')+h+':'+(mi<10?'0':'')+mi+' UTC';
 }
 function syncSpd(){
   tPauseBtn.classList.toggle('on',tPaused);tPauseBtn.textContent=tPaused?'▶':'❚❚';tPauseBtn.setAttribute('aria-label',tPaused?TX('Devam et','Resume'):t('pause'));
@@ -19,11 +19,11 @@ function timeStop(){tOn=false;clockEl.hidden=true;}
 function tickTime(){
   var now=performance.now(),dt=Math.min((now-tLast)/1000,.5);tLast=now;
   if(!tOn||tPaused)return;
-  var dh=dt*tSpeed;tH+=dh;
+  var dh=dt*tSpeed*TIME_SCALE;tH+=dh;
   while(tH>=(tWeek+1)*ECON.weekHours){tWeek++;weeklyTrade();}
   if(me>=0&&!DEAD[me]){var inc=income(me);ECO.money+=dh*inc.money;ECO.mat+=dh*inc.mat;ECO.rp+=dh*inc.rp;ECO.man=Math.min(inc.cap,ECO.man+dh*inc.man);drawRes(inc);advanceProduction(dh);}
   advanceTroops(dh);advanceCapture(dh);
-  var h=Math.floor(tH);if(h!==tShown){tShown=h;drawClock();}
+  var h=Math.floor(tH*2);if(h!==tShown){tShown=h;drawClock();}
 }
 tPauseBtn.addEventListener('click',function(){togglePause();this.blur();});
 for(var si=0;si<spdBtns.length;si++)spdBtns[si].addEventListener('click',function(){setSpeed(+this.getAttribute('data-s'));this.blur();});
@@ -47,6 +47,8 @@ var MAX_LVL=3,BUILDINGS=[
 var COASTAL=WORLD.r.map(function(){return false;});
 [WORLD.bp,WORLD.kp].forEach(function(a){a.forEach(function(p){if(p[0]<0&&p[1]>=0)COASTAL[p[1]]=true;else if(p[1]<0&&p[0]>=0)COASTAL[p[0]]=true;});});
 /* main provinces take every building; side provinces only the non-mainOnly ones; ports need a coast in both */
+/* provinces the map marks as coastal only through data slivers (no real sea access): no ports there */
+if(window.SEA_DATA&&SEA_DATA.nc)SEA_DATA.nc.forEach(function(r){COASTAL[r]=false;});
 function allowed(r,b){return !(b.mainOnly&&!PROV[r].main)&&!(b.coast&&!COASTAL[r]);}
 /* cost of reaching level L (1 = build, 2 and 3 = upgrades) is the base cost x L */
 var ECO={money:0,mat:0,rp:0,man:0},ECO_START={moneyHours:100,mat:10000,rp:500,manShare:.5},bldSig=null;

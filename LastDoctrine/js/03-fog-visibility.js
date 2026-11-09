@@ -14,7 +14,7 @@ function seeReg(x,i,col,bw){x.fillStyle=col;x.strokeStyle=col;x.lineJoin='round'
 function seePt(x,s,col){x.fillStyle=col;var la=s.lat*Math.PI/180,ry=s.km/111/180*FH,rx=Math.min(s.km/(111*Math.max(.05,Math.cos(la)))/360*FW,FW/2),px=(s.lon+180)/360*FW,py=(90-s.lat)/180*FH;
   [-FW,0,FW].forEach(function(o){x.beginPath();x.ellipse(px+o,py,rx,ry,0,0,6.2832);x.fill();});}
 function seenAt(lon,lat){if(!fogOn||!seenData)return true;var px=Math.min(FW-1,Math.max(0,Math.floor((lon+180)/360*FW))),py=Math.min(FH-1,Math.max(0,Math.floor((90-lat)/180*FH)));return seenData[(py*FW+px)*4+1]>0;}
-function seenReg(i){if(!fogOn||isAlly(OWNER[i]))return true;var a=REGA[i]||(REGA[i]=anchorOf(WORLD.r[i].p,WORLD.r[i].b));return seenAt(a.lon,a.lat);}
+function seenReg(i){if(!fogOn||isAlly(OWNER[i]))return true;var a=REGA[i]||(REGA[i]=anchorInside(i,anchorOf(WORLD.r[i].p,WORLD.r[i].b)));return seenAt(a.lon,a.lat);}
 /* province ownership, borders and city/province names are not affected by fog: labels are always visible */
 function fogLabels(){[LABELS,PLABELS].forEach(function(arr){arr.forEach(function(L){L.el.classList.remove('fogd');});});}
 function fogDraw(){fogDirty=false;if(!fogOn)return;fclr(visX);
@@ -39,11 +39,13 @@ function friendly(){var a=[];if(me>=0){a.push(me);for(var k in ALLY)if(ALLY[k]&&
 function visNow(lon,lat){if(!fogOn||!visData)return true;var px=Math.min(FW-1,Math.max(0,Math.floor((lon+180)/360*FW))),py=Math.min(FH-1,Math.max(0,Math.floor((90-lat)/180*FH)));return visData[(py*FW+px)*4]>0;}
 /* sight source: every troop sees up to vr from its own position; only aircraft and UAVs idle on the ground at an Airbase (class 'aircraft') give no sight. Helicopters always do; aircraft/UAVs on a mission do. */
 function givesSight(m){return unitOf(m.uid).k!=='aircraft'||!!m.mission;}
-var selU=0,routesEl=document.getElementById('routes');
-function selectUnit(id){var m=id?UNITS_ON.find(function(x){return x.id===id;}):null;selU=m&&m.shown?m.id:0;UNITS_ON.forEach(function(x){x.el.classList.toggle('sel',x.id===selU);});mvId=0;if(typeof fireId!=='undefined')fireId=0;troopMsg='';if(canvas)canvas.classList.remove('mv');troopPanel(true);}
+var selU=0,selG=[],routesEl=document.getElementById('routes');
+/* GROUP SELECTION: selG = ids of a multi-selection (>=2, own troops); selU stays the primary troop shown in the dock. selectUnit() always clears the group. */
+function grpClass(){UNITS_ON.forEach(function(x){x.el.classList.toggle('sel',x.id===selU||selG.indexOf(x.id)>=0);});}
+function selectUnit(id){var m=id?UNITS_ON.find(function(x){return x.id===id;}):null;selU=m&&m.shown?m.id:0;selG=[];UNITS_ON.forEach(function(x){x.el.classList.toggle('sel',x.id===selU);});mvId=0;if(typeof fireId!=='undefined')fireId=0;troopMsg='';if(canvas)canvas.classList.remove('mv');troopPanel(true);}
 function unitSeen(m){return isAlly(m.own)||(isAirIha(m)?airDetects(me,m):visNow(m.lon,m.lat));}
-function unitsRefresh(){UNITS_ON.forEach(function(m){m.shown=unitSeen(m);m.el.className=(m.own===me?'me':isAlly(m.own)?'al':atWar(m.own)?'en':'ne')+(m.id===selU?' sel':'');if(!m.shown&&m.vis){m.el.style.display='none';m.vis=false;}});if(selU){var s=UNITS_ON.find(function(x){return x.id===selU;});if(!s||!s.shown)selectUnit(0);}}
-function unitsClear(){selU=0;if(routesEl)routesEl.innerHTML='';UNITS_ON.forEach(function(m){if(m.el.parentNode)m.el.parentNode.removeChild(m.el);});UNITS_ON=[];}
+function unitsRefresh(){UNITS_ON.forEach(function(m){m.shown=unitSeen(m);m.el.className=(m.own===me?'me':isAlly(m.own)?'al':atWar(m.own)?'en':'ne')+(m.id===selU||selG.indexOf(m.id)>=0?' sel':'');if(!m.shown&&m.vis){m.el.style.display='none';m.vis=false;}});if(selU){var s=UNITS_ON.find(function(x){return x.id===selU;});if(!s||!s.shown)selectUnit(0);}}
+function unitsClear(){selU=0;selG=[];if(routesEl)routesEl.innerHTML='';UNITS_ON.forEach(function(m){if(m.el.parentNode)m.el.parentNode.removeChild(m.el);});UNITS_ON=[];}
 /* camera distance above which unit icons are hidden entirely (zoom range 1.025 .. 3.0; start view 3.0) */
 var UNIT_ICON_ZOOM=2.6;
 function unitsDraw(){
@@ -71,6 +73,7 @@ function unitsDraw(){
   /* range rings of the selected troop: attack range (ar, red dashed) and vision range (vr, blue) */
   var sm=selU?UNITS_ON.find(function(x){return x.id===selU;}):null;
   if(sm&&sm.shown){var su=sOf(sm);if(su){h+=rangeRing(sm,su.vr,'vr',Wd,Hd,zmin);if(su.ar>0)h+=rangeRing(sm,su.ar,'ar',Wd,Hd,zmin);
+    if(su.mn>0)h+=rangeRing(sm,su.mn,'mn',Wd,Hd,zmin);   /* minimum range: dead zone the unit cannot fire into */
     /* operational range of an airplane/UAV: max distance from its base (m.base), centred on the base */
     if(isJet(sm)&&su.mr>0&&sm.base)h+=rangeRing(sm.base,su.mr,'mr',Wd,Hd,zmin);}}
   if(typeof lrSvg==='function')h+=lrSvg(Wd,Hd,zmin);

@@ -53,8 +53,7 @@ var RS={done:{},act:[],me:-1},rsTab='infantry',rsSig='';
 /* units already known at the start count as researched; seeded lazily once per chosen country */
 function rsEnsure(){
   if(phase!=='play'||me<0||RS.me===me)return;
-  RS.me=me;var t=rsTechOf(me);
-  Object.keys(t).forEach(function(u){for(var l=1;l<=t[u]&&l<=MAX_LVL;l++)RS.done[u+':'+l]=true;});
+  RS.me=me;RS.done['infantry:1']=true;   /* new game: only basic infantry is unlocked */
 }
 function rsHas(uid,l){rsEnsure();return !!RS.done[uid+':'+l];}
 function rsLv(uid){var l=0;for(var i=1;i<=MAX_LVL;i++){if(rsHas(uid,i))l=i;else break;}return l;}
@@ -83,28 +82,59 @@ var _uob=unitsOfB;unitsOfB=function(b){return _uob(b).filter(function(u){return 
 var _qu=queueUnit;queueUnit=function(r,bid,uid){if(!rsUnlocked(uid))return false;return _qu(r,bid,uid);};
 queueLv=function(o,uid){return Math.min(Math.max(o.l,1),MAX_LVL,rsLv(uid)||1);};   /* the troop level is also limited by the researched level */
 var rsM=scModal('research');
-rsM.b.addEventListener('click',function(e){var t=e.target.closest('[data-rs],[data-tab],[data-rc]');if(!t)return;if(t.hasAttribute('data-tab')){rsTab=t.getAttribute('data-tab');rsRender(true);}else if(t.hasAttribute('data-rc')){rsCancel(+t.getAttribute('data-rc'));}else{var k=t.getAttribute('data-rs').split(':');rsStart(k[0],+k[1]);}});
+/* ---- research window (reference layout): doctrine header, icon class tabs, unit rows x 3 research steps, current researches + details on the right ---- */
+var RS_CLS_ICON={infantry:'infantry',armor:'tank',longrange:'howitzer',heli:'attack_heli',aircraft:'fighter',navy:'destroyer'},rsSel='',rsStar='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.2 5.8 20.9l1.6-7L2 9.2l7.1-.6z"/></svg>';
+rsM.o.querySelector('.mbox').classList.add('rsx');
+rsM.b.addEventListener('click',function(e){var t=e.target.closest('[data-rs],[data-rc]');if(!t)return;
+  if(t.hasAttribute('data-rc')){rsCancel(+t.getAttribute('data-rc'));}else{var k=t.getAttribute('data-rs').split(':');rsStart(k[0],+k[1]);}});
 /* BUG FIX: the open research window is re-rendered every 300 ms (money changes continuously), which replaced the buttons between mousedown and mouseup,
-   so the 'click' was lost and only the default tab seemed to work. Tabs now switch on pointerdown and re-rendering is frozen while the pointer is held. */
+   so the 'click' was lost. Tabs and tiles act on pointerdown and re-rendering is frozen while the pointer is held. */
 var rsHeld=false;
-rsM.b.addEventListener('pointerdown',function(e){rsHeld=true;var t=e.target.closest('[data-tab]');if(t){rsTab=t.getAttribute('data-tab');rsRender(true);}});
+rsM.b.addEventListener('pointerdown',function(e){rsHeld=true;var t=e.target.closest('[data-tab],[data-sel]');if(!t)return;
+  if(t.hasAttribute('data-tab'))rsTab=t.getAttribute('data-tab');else rsSel=t.getAttribute('data-sel');rsRender(true);});
 ['pointerup','pointercancel'].forEach(function(n){window.addEventListener(n,function(){setTimeout(function(){rsHeld=false;},0);},true);});
 function scTabs(list,cur){return '<div class="tbs">'+list.map(function(c){return '<button type="button" data-tab="'+c.id+'" class="'+(c.id===cur?'on':'')+'">'+esc(c.n)+'</button>';}).join('')+'</div>';}
+function rsTierName(t){return TX(ECON.research.names[t],['Cheap','Medium','Expensive','Very expensive'][t]);}
+function rsTile(u,l,S){
+  var has=rsHas(u.id,l),act=rsActive(u.id,l),can=rsCan(u.id,l),st=has?'done':act?'act':can?'can':'lock',key=u.id+':'+l;
+  return '<div class="rcell'+(has?' ok':'')+'"><button type="button" class="rt '+st+(rsSel===key?' sel':'')+'" data-sel="'+key+'" title="'+esc(unitName(u.id,l,me))+'">'
+    +'<span class="ri">'+unitIcon(u.id)+'</span><span class="rl">'+l+'</span>'+(has?'<span class="rk">✓</span>':'')
+    +(act?'<span class="pb"><u style="width:'+Math.round(100*(1-act.left/act.tot))+'%"></u></span>':'')+'</button></div>';
+}
+function rsDetail(S){
+  if(!rsSel)return '<div class="rdet empty">'+TX('DETAYLARI GÖRMEK İÇİN BİR ARAŞTIRMA SEÇ.','SELECT A RESEARCH TO VIEW DETAILS.')+'</div>';
+  var k=rsSel.split(':'),u=unitOf(k[0]),l=+k[1];if(!u)return '';
+  var it=rsItem(u.id,l),has=rsHas(u.id,l),act=rsActive(u.id,l),can=rsCan(u.id,l),st=unitStats(u.id,l),why='';
+  if(!has&&!act){if(!can)why=TX('Önce önceki seviyeyi araştır.','Research the previous level first.');else if(RS.act.length>=S)why=TX('Boş araştırma yuvası yok.','No free research slot.');else if(ECO.money<it.money||ECO.rp<it.rp)why=TX('Yetersiz kaynak.','Not enough resources.');}
+  var act2='';
+  if(has)act2+='<div class="rdm ok">'+TX('Araştırıldı','Researched')+'</div>';
+  else if(act)act2+='<div class="rdm">'+TX('Araştırılıyor: ','In progress: ')+hrs(act.left)+'</div>';
+  else act2+=(why?'<div class="rdm bad">'+why+'</div>':'')+'<button type="button" class="rgo" data-rs="'+u.id+':'+l+'"'+(why?' disabled':'')+'>'+TX('Araştırmayı başlat','Start research')+'</button>';
+  var h='<div class="rdet"><div class="rdt"><span class="ri">'+unitIcon(u.id)+'</span><div><b>'+esc(unitName(u.id,l,me))+'</b><small>'+esc(u.n)+' · '+(l===1?TX('Kilit aç','Unlock'):TX('Seviye ','Level ')+l)+'</small></div></div>'+act2
+   +'<div class="rdr"><span>'+TX('Maliyet sınıfı','Cost tier')+'</span><b>'+rsTierName(rsTier(u.id))+'</b></div>'
+   +'<div class="rdr"><span>'+TX('Para','Money')+'</span><b class="'+(ECO.money<it.money&&!has?'bad':'')+'">'+fmtN(it.money)+'</b></div>'
+   +'<div class="rdr"><span>'+TX('Araştırma Puanı','Research Points')+'</span><b class="'+(ECO.rp<it.rp&&!has?'bad':'')+'">'+fmtN(it.rp)+'</b></div>'
+   +'<div class="rdr"><span>'+TX('Süre','Time')+'</span><b>'+hrs(it.h)+'</b></div>'
+   +'<div class="rdr"><span>'+TX('Can','HP')+'</span><b>'+fmtKm(st.hp)+'</b></div><div class="rdr"><span>'+TX('Hız (km/sa)','Speed (km/h)')+'</span><b>'+fmtKm(st.sp)+'</b></div><div class="rdr"><span>'+TX('Saldırı menzili (km)','Attack range (km)')+'</span><b>'+fmtKm(st.ar)+'</b></div>';
+  return h+'</div>';
+}
 function rsRender(force){
-  if(rsM.o.hidden||(rsHeld&&!force))return;rsM.t.textContent=TX('Araştırma','Research');
-  var S=rsSlots(),nn=nextNeed('research'),ref=Math.round(ECON.research.refund*100);
-  var h='<div class="rsh"><span>'+TX('Para','Money')+': <b>'+fmtN(ECO.money)+'</b> · '+TX('Araştırma Puanı','Research Points')+': <b>'+fmtN(ECO.rp)+'</b></span><span>'+TX('Yuva','Slots')+': <b>'+RS.act.length+' / '+S+'</b>'+(nn?' <small>('+TX('sonraki: ','next: ')+nn+TX(' ana eyalet)',' main provinces)')+'</small>':' <small>('+TX('maksimum','maximum')+')</small>')+'</span></div><div class="rsw"><div class="rsmain">'+scTabs(UNIT_CLASSES,rsTab)+'<div class="rsg">';
+  if(rsM.o.hidden||(rsHeld&&!force))return;
+  var doc=me>=0?doctrineOf(me):'w';rsM.t.innerHTML='<span class="rdoc">'+rsStar+'</span>'+esc(TX('Araştırma','Research')+' | '+doctrineName(doc));
+  rsM.o.querySelector('.mbox').setAttribute('data-doc',doc);
+  var S=rsSlots(),nn=nextNeed('research'),ref=Math.round(ECON.research.refund*100),cur=UNIT_CLASSES.find(function(c){return c.id===rsTab;});
+  var h='<div class="rtabs">'+UNIT_CLASSES.map(function(c){return '<button type="button" data-tab="'+c.id+'" class="'+(c.id===rsTab?'on':'')+'" title="'+esc(c.n)+'" aria-label="'+esc(c.n)+'">'+unitIcon(RS_CLS_ICON[c.id])+'</button>';}).join('')+'</div>'
+   +'<div class="rsw"><div class="rsmain"><div class="rgrid"><div class="rhd"><div class="rname hd"><small>'+TX('YUVALAR','SLOTS')+'</small><span>['+TX(' ŞU AN: ',' CURRENT: ')+'<b>'+RS.act.length+'/'+S+'</b> ]</span>'+(nn?'<small class="nx">'+TX('sonraki: ','next: ')+nn+TX(' ana eyalet',' main prov.')+'</small>':'')+'</div>'
+   +'<div class="rcol">'+TX('KİLİT AÇ','UNLOCK')+'</div><div class="rcol">'+TX('SEVİYE 2','LEVEL 2')+'</div><div class="rcol">'+TX('SEVİYE 3','LEVEL 3')+'</div></div><div class="rrows">';
   UNITS.filter(function(u){return u.k===rsTab&&!u.free;}).forEach(function(u){
-    h+='<div class="rc"><div class="rcn">'+esc(u.n)+'</div><div class="rcs">';
-    for(var l=1;l<=MAX_LVL;l++){
-      var has=rsHas(u.id,l),act=rsActive(u.id,l),can=rsCan(u.id,l),it=rsItem(u.id,l),ok=can&&ECO.money>=it.money&&ECO.rp>=it.rp&&RS.act.length<S,
-        lab=(l===1?TX('Kilit aç','Unlock'):TX('Seviye ','Level ')+l)+' · '+esc(unitName(u.id,l,me));
-      h+='<button type="button" class="rn '+(has?'done':act?'act':can?'':'lock')+'"'+(ok?' data-rs="'+u.id+':'+l+'"':' disabled')+'><b>'+lab+'</b><small>'+(has?TX('Tamam','Done'):act?hrs(act.left):fmtN(it.money)+' '+TX('Para','$')+' · '+it.rp+' RP · '+hrs(it.h))+'</small></button>';}
-    h+='</div></div>';});
-  h+='</div></div><div class="rsa"><div class="rcn">'+TX('Aktif araştırmalar','Active research')+'</div><div class="rsl">';
-  for(var i=0;i<S;i++){var a=RS.act[i];h+=a?'<div class="rslot on"><span>'+esc(unitName(a.u,a.l,me))+' · '+(a.l===1?TX('Kilit','Unlock'):TX('Sv.','Lv.')+a.l)+'</span><span class="pb"><u style="width:'+Math.round(100*(1-a.left/a.tot))+'%"></u></span><small>'+hrs(a.left)+'</small><button type="button" data-rc="'+i+'" title="'+TX('İptal: harcananın %'+ref+'\'i iade edilir','Cancel: '+ref+'% of the cost is refunded')+'">'+TX('İptal','Cancel')+' (+'+fmtN(Math.floor(a.pm*ECON.research.refund))+' / +'+Math.floor(a.pr*ECON.research.refund)+' RP)</button></div>':'<div class="rslot"><span class="dim">'+TX('Boş yuva','Empty slot')+'</span></div>';}
-  h+='</div></div></div>';
-  if(h!==rsSig||force){rsSig=h;rsM.b.innerHTML=h;}
+    h+='<div class="rrow"><div class="rname"><b>'+esc(u.n)+'</b>'+unitIcon(u.id)+'</div>';
+    for(var l=1;l<=MAX_LVL;l++)h+=rsTile(u,l,S);
+    h+='</div>';});
+  h+='</div></div></div><div class="rsa"><div class="rsh2">'+TX('GÜNCEL ARAŞTIRMALAR','CURRENT RESEARCHES')+'</div><div class="rsl">';
+  for(var i=0;i<S;i++){var a=RS.act[i];h+=a?'<div class="rslot on"><div class="rst"><span class="ri">'+unitIcon(a.u)+'</span><div><b>'+esc(unitName(a.u,a.l,me))+'</b><small>'+(a.l===1?TX('Kilit','Unlock'):TX('Sv.','Lv.')+a.l)+' · '+hrs(a.left)+'</small></div></div><span class="pb"><u style="width:'+Math.round(100*(1-a.left/a.tot))+'%"></u></span><button type="button" data-rc="'+i+'" title="'+TX('İptal: harcananın %'+ref+'\'i iade edilir','Cancel: '+ref+'% of the cost is refunded')+'">'+TX('İptal','Cancel')+' (+'+fmtN(Math.floor(a.pm*ECON.research.refund))+' / +'+Math.floor(a.pr*ECON.research.refund)+' RP)</button></div>'
+    :'<div class="rslot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+SC_ICO.rs+'</svg><span>'+TX('BOŞ ARAŞTIRMA YUVASI ','FREE RESEARCH SLOT ')+(i+1)+'</span></div>';}
+  h+='</div>'+rsDetail(S)+'</div></div>';
+  if(h!==rsSig||force){rsSig=h;var sc=rsM.b.querySelector('.rrows'),st=sc?sc.scrollTop:0;rsM.b.innerHTML=h;sc=rsM.b.querySelector('.rrows');if(sc)sc.scrollTop=st;}
 }
 scSideBtn('rs',TX('Araştırma','Research'),function(){rsM.o.hidden=false;rsRender(true);});
 /* ===== 5. troop panel extras + stats screen ===== */
@@ -312,7 +342,7 @@ function loadGame(s){
   Object.keys(d.prov).forEach(function(r){var p=PROV[r],q=d.prov[r];p.buildings=q.b;p.cons=q.c;p.pen=q.pen?{el:q.pen.el!=null?q.pen.el:(q.pen.tot-q.pen.left)/q.pen.tot*ECON.conquestPenalty.days*ECON.conquestPenalty.dayHours}:null;});
   ECO.money=d.eco.money;ECO.mat=d.eco.mat;ECO.rp=d.eco.rp;ECO.man=d.eco.man;TRADE=d.trade;WAR=d.war;REL=(d.rv>=2?d.rel:relMigrate(d.rel,d.me))||{};AIDM=d.aidm||{};ALLY=d.ally;PERM=d.perm;PASS=d.pass||{};RELIAB=d.reli||{};AIDT=d.aidt||{};DUTY=d.duty||{};RS=d.rs||{done:{},act:[]};
   tH=d.tH;tWeek=d.tWeek;tSpeed=d.speed||1;tPaused=true;tShown=-1;
-  unitsClear();d.units.forEach(function(u){var id=makeTroop(u.uid,u.own,u.lon,u.lat,{lv:u.lv,mission:u.mission}),t=troopOf(id);if(!t)return;t.lon=u.lon;t.lat=u.lat;t.hp=u.hp;t.max=u.max;t.cp=u.cp;t.dest=u.dest;t.path=u.path;if(u.base)t.base=u.base;if(u.baseR!==undefined)t.baseR=u.baseR;t.task=u.task;t.tgt=u.tgt;t.cont=u.cont;t.hold=u.hold;t.rtb=u.rtb;if(u.auto)t.auto=true;if(u.fireAt)t.fireAt=u.fireAt;if(u.xp)t.xp=u.xp;if(u.xship){t.xship=u.xship;t.cargo=u.cargo||[];t.xkey=u.xkey;t.xt=u.xt;t.xland=u.xland;t.xarrived=u.xarrived;t.xhold=u.xhold;}bLabel(t);});
+  unitsClear();d.units.forEach(function(u){var id=makeTroop(u.uid,u.own,u.lon,u.lat,{lv:u.lv,mission:u.mission}),t=troopOf(id);if(!t)return;t.lon=u.lon;t.lat=u.lat;t.hp=u.hp;t.max=u.max;t.cp=u.cp;t.dest=u.dest;t.path=u.path;if(u.base)t.base=u.base;if(u.baseR!==undefined)t.baseR=u.baseR;t.task=u.task;t.tgt=u.tgt;t.cont=u.cont;t.hold=u.hold;t.rtb=u.rtb;if(u.auto!==undefined&&u.auto!==null)t.auto=u.auto;if(u.fireAt)t.fireAt=u.fireAt;if(u.xp)t.xp=u.xp;if(u.xship){t.xship=u.xship;t.cargo=u.cargo||[];t.xkey=u.xkey;t.xt=u.xt;t.xland=u.xland;t.xarrived=u.xarrived;t.xhold=u.xhold;}bLabel(t);});
   resShown='';bldSig=null;trdSig=null;drawRes();drawClock();syncSpd();refreshOwn();chooseRegion(-1);fogDirty=true;gmMsg=TX('Yüklendi (duraklatıldı).','Loaded (paused).');
 }
 function gmRender(){

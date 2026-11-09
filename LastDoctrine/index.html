@@ -38,11 +38,12 @@
 </div>
 </header>
 <section id="prov" hidden aria-live="polite">
-<div id="provDrawer" hidden><div id="bld" hidden></div><div id="trd" hidden></div></div>
+<div id="provDrawer" hidden><div id="trd" hidden></div></div>
 <header id="provHead"><div id="provTitle"><b id="pName"></b><span id="pType" class="tag"></span></div><div id="pOwner"></div><button id="provClose" type="button" data-i18n-aria="close" aria-label="Kapat">×</button></header>
 <div id="provBody"><div id="pInfo"></div><div id="pSlots"></div><div id="pProd"></div></div>
 </section>
-<aside id="cities" hidden><button id="citiesTab" type="button" aria-expanded="false"><span data-i18n="cities">Şehirler</span></button><div id="citiesBox"><h2><span data-i18n="cities">Şehirler</span> <b id="citiesN"></b></h2><div id="citiesList"></div></div></aside>
+<div id="bm" class="modal" hidden><div class="mbox rsx bmx" role="dialog" aria-modal="true" aria-labelledby="bmTitle"><header class="mh"><b id="bmTitle"></b><button id="bmClose" type="button" class="mx" aria-label="Kapat" data-i18n-aria="close">×</button></header><div class="mb"><div id="bld"></div><div id="bmE" hidden></div></div></div></div>
+<aside id="cities" hidden><button id="citiesTab" type="button" aria-expanded="false"><span data-i18n="cities">Şehirler</span></button><div id="citiesBox"><div id="citiesTabs" role="tablist"><button type="button" role="tab" data-ct="list" class="on"><span data-i18n="cityList">Şehir listesi</span> <b id="citiesN"></b></button><button type="button" role="tab" data-ct="queue"><span data-i18n="buildQueue">Yapım sırası</span> <b id="queueN"></b></button></div><div id="citiesTools"><select id="citiesSort" aria-label="Sırala" data-i18n-aria="sortBy"><option value="name" data-i18n="sortName">Ad</option><option value="type" data-i18n="sortType">Tür</option><option value="free" data-i18n="sortFree">Boş slot</option></select><button type="button" id="citiesDir" aria-label="Yön" title="A→Z"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v16M4 16l4 4 4-4M16 20V4M12 8l4-4 4 4"/></svg></button></div><div id="citiesList"></div></div></aside>
 <div id="over" hidden><div id="overBox"><h2 data-i18n="lostTitle">Oyunu kaybettin</h2><p data-i18n="lostText">Tüm eyaletlerini kaybettin.</p><button id="overBtn" type="button" data-i18n="newGame">Yeni oyun</button></div></div>
 <div id="mapctl"><button id="zIn" type="button" data-i18n-aria="zoomIn" data-i18n-title="zoomIn" aria-label="Yakınlaştır" title="Yakınlaştır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="zOut" type="button" data-i18n-aria="zoomOut" data-i18n-title="zoomOut" aria-label="Uzaklaştır" title="Uzaklaştır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><button id="zFit" type="button" data-i18n-aria="fitCountry" data-i18n-title="fitCountry" aria-label="Ülkene git" title="Ülkene git"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
 <div id="viewTog" role="group" aria-label="Görünüm modu" data-i18n-aria="viewMode"><button id="vPol" type="button" aria-pressed="true" title="Siyasi harita: her ülkenin kendi rengi" data-i18n-title="politicalTip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z"/><path d="M9 3v16M15 5v16"/></svg><span data-i18n="political">Siyasi</span></button><button id="vSat" type="button" aria-pressed="false" title="Uydu görüntüsü" data-i18n-title="satelliteTip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5 8c3 0 4 2 6 2s1 3-1 4-1 4-1 6M14 4c0 2 2 3 4 3s2 2 1 4-3 1-4 3"/></svg><span data-i18n="satellite">Uydu</span></button></div></div>
@@ -52,9 +53,11 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/data/satimg.js"></script>
 <script src="js/data/world.js"></script>
+<script src="js/data/sea.js"></script>
 <script src="js/00a-i18n.js"></script>
 <script src="js/00-boot.js"></script>
 <script src="js/01-noise.js"></script>
+<script src="js/02a-groups-data.js"></script>
 <script src="js/02-world.js"></script>
 <script src="js/03-fog-visibility.js"></script>
 <script src="js/04-units.js"></script>
@@ -85,5 +88,7 @@
 <script src="js/19-audio.js"></script>
 <script src="js/20-features.js"></script>
 <script src="js/21-long-range-fx.js"></script>
+<script src="js/22-scenario-2024.js"></script>
+<script src="js/23-groups.js"></script>
 </body>
 </html>

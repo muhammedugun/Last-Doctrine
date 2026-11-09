@@ -32,6 +32,8 @@ var MIL={
   },
   /* Appendix A raised unit costs about 6-10x (e.g. tank 120 -> 900 Money); budgetK keeps the starting armies at a comparable size (PLACEHOLDER, balance here) */
   budgetK:3,   /* overall size of all starting armies (was 6, with a far steeper tier curve: Türkiye started ~10x Syria) */
+  /* starting level-1 airbases by military tier: weak nations 1, mid 2, strong 3 (index = tier 1..10). Aircraft and helicopters are only ever placed on these. */
+  airbases:[0,1,1,1,2,2,2,3,3,3,3],
   stackMax:12,      /* components per stack (a stack is one map marker) */
   stackMin:6,
   entCap:28,        /* soft cap of stacks per country: stacks grow instead of multiplying */
@@ -55,6 +57,26 @@ function milSites(ci){
 }
 function milCoastal(sites){return sites.filter(function(r){return !!seaPortPoint(r);});}
 
+/* ---- starting airbases ----
+   count = MIL.airbases[tier]; placed in the country's KEY (main) provinces: the most populous main province first, then the main provinces (among the most populous ones)
+   that lie farthest from the bases already chosen, so a bigger air force is spread over the country. A country with no main province uses its biggest provinces. */
+var MIL_AB={};
+function milAirbaseSites(ci,sites){
+  var n=Math.min(MIL.airbases[milTier(ci)]||1,sites.length),mains=sites.filter(function(r){return PROV[r].main;}),pool=(mains.length?mains:sites).slice(0,Math.max(n,8)),out=[];
+  if(!pool.length)return out;
+  out.push(pool[0]);
+  while(out.length<n&&out.length<pool.length){
+    var best=-1,bd=-1;
+    pool.forEach(function(r){if(out.indexOf(r)>=0)return;var a=regAnchor(r),d=1e18;out.forEach(function(o){var k=kmBetween(a,regAnchor(o));if(k<d)d=k;});if(d>bd){bd=d;best=r;}});
+    if(best<0)break;out.push(best);
+  }
+  return out;
+}
+function milPlaceAirbases(ci,sites){
+  var list=milAirbaseSites(ci,sites);
+  list.forEach(function(r){if(!bldOf(r,'airbase'))PROV[r].buildings.push({t:'airbase',l:1,q:[],p:0});});
+  MIL_AB[ci]=list;return list;
+}
 /* per class: [{uid,lv,comp}] given a class budget and the country's technology */
 function milPlanClass(cls,budget,tech){
   var pref=MIL.pref[cls],ids=Object.keys(pref).filter(function(u){return unitOf(u)&&(tech[u]|0)>=1;});
@@ -75,7 +97,7 @@ function milPlanClass(cls,budget,tech){
 function milSpawn(ci,uid,lv,comp,r,k){
   var a=regAnchor(r),lon=a.lon,lat=a.lat;
   if(isNavyUnit(uid)){var sp=seaPortPoint(r);if(!sp)return -1;lon=sp.lon;lat=sp.lat;}
-  else if(!isGroundUnit(uid)&&k){var ang=k*2.399963,rad=.06*Math.sqrt(k);lon+=rad*Math.cos(ang)/Math.max(.2,Math.cos(a.lat*.017453293));lat=Math.max(-89,Math.min(89,lat+rad*Math.sin(ang)));}
+  else if(!isGroundUnit(uid)&&k){var ang=k*2.399963,rad=.02*Math.sqrt(k);lon+=rad*Math.cos(ang)/Math.max(.2,Math.cos(a.lat*.017453293));lat=Math.max(-89,Math.min(89,lat+rad*Math.sin(ang)));}
   var id=makeTroop(uid,ci,lon,lat,{lv:lv}),m=troopOf(id);if(!m)return -1;
   if(comp>1){m.cp=comp;m.hp*=comp;m.max*=comp;bLabel(m);}
   if(m.base&&isJet(m))m.baseR=r;
@@ -84,7 +106,7 @@ function milSpawn(ci,uid,lv,comp,r,k){
 function milBuild(ci){
   var budget=milBudget(ci),tech=rsTechOf(ci),sites=milSites(ci);
   if(!(budget>0)||!sites.length)return{tier:milTier(ci),scale:milScale(ci),budget:budget,troops:0};
-  var coast=milCoastal(sites),share={},cls,lost=0;
+  var coast=milCoastal(sites),bases=milPlaceAirbases(ci,sites),share={},cls,lost=0;
   Object.keys(MIL.mix).forEach(function(k){share[k]=MIL.mix[k];});
   /* classes that cannot exist (no coast / no technology) fold into infantry */
   var plans={};
@@ -101,7 +123,7 @@ function milBuild(ci){
   var n=0,off=0;
   Object.keys(plans).forEach(function(k){
     if(!plans[k])return;
-    var pool=k==='navy'?coast:sites;
+    var pool=k==='navy'?coast:(k==='aircraft'||k==='heli')?bases:sites;   /* aircraft and helicopters start only in provinces that have an airbase */
     plans[k].forEach(function(o){
       var stacks=Math.max(1,Math.ceil(o.comp/size)),left=o.comp;
       for(var i=0;i<stacks&&left>0;i++){

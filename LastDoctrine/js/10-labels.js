@@ -26,6 +26,31 @@ function anchorOf(polys,bb){
   if(!best)best={lon:(bb[0]+bb[2])/200,lat:(bb[1]+bb[3])/200};
   return{lon:best.lon,lat:best.lat,area:tot};
 }
+/* a province centre must lie INSIDE its own province (a plain centroid of a crescent / multi-island / bay-wrapping province can fall in the sea or in a neighbour,
+   which made capture impossible). If the centroid is not inside region r, pick the interior point farthest from the border, preferring the one nearest the centroid. */
+function anchorInside(r,a){
+  var rg=WORLD.r[r];if(!rg||!rg.p.length)return a;
+  if(findRegion(a.lon,a.lat)===r)return a;
+  var best=null,pts=[],maxS=0,DR=.017453293;
+  rg.p.forEach(function(poly){
+    var b=[1e9,1e9,-1e9,-1e9],g=poly[0],i;
+    for(i=0;i<g.length;i+=2){if(g[i]<b[0])b[0]=g[i];if(g[i+1]<b[1])b[1]=g[i+1];if(g[i]>b[2])b[2]=g[i];if(g[i+1]>b[3])b[3]=g[i+1];}
+    var N=64,k=Math.cos((b[1]+b[3])/200*DR);
+    for(var ix=0;ix<N;ix++)for(var iy=0;iy<N;iy++){
+      var X=b[0]+(b[2]-b[0])*(ix+.5)/N,Y=b[1]+(b[3]-b[1])*(iy+.5)/N;
+      if(findRegion(X/100,Y/100)!==r)continue;
+      var d=1e18;
+      poly.forEach(function(ring){var n=ring.length/2;
+        for(var q=0,j=n-1;q<n;j=q++){var x0=(ring[j*2]-X)*k,y0=ring[j*2+1]-Y,x1=(ring[q*2]-X)*k,y1=ring[q*2+1]-Y,vx=x1-x0,vy=y1-y0,vv=vx*vx+vy*vy,
+            u=vv>0?Math.max(0,Math.min(1,-(x0*vx+y0*vy)/vv)):0,px=x0+vx*u,py=y0+vy*u,dd=px*px+py*py;if(dd<d)d=dd;}});
+      pts.push({lon:X/100,lat:Y/100,s:Math.sqrt(d)});if(Math.sqrt(d)>maxS)maxS=Math.sqrt(d);}
+  });
+  pts.forEach(function(q){if(q.s>=maxS*.9){var dl=(q.lon-a.lon)*Math.cos(a.lat*DR),dt=q.lat-a.lat,dd=dl*dl+dt*dt;if(!best||dd<best.dd)best={lon:q.lon,lat:q.lat,dd:dd};}});
+  if(!best){ /* tiny province: try the vertices themselves, nudged slightly inwards */
+    var g0=rg.p[0][0];for(var i=0;i<g0.length&&!best;i+=2){var lo=g0[i]/100,la=g0[i+1]/100;if(findRegion(lo,la)===r)best={lon:lo,lat:la};}
+  }
+  return best?{lon:best.lon,lat:best.lat,area:a.area}:a;
+}
 function labelAnchors(){return COUNTRIES.map(function(c){return anchorOf(c.r,c.b);});}
 function initLabels(){
   var DR=.017453293,host=document.getElementById('labels'),an=ANCH=labelAnchors();
@@ -89,7 +114,7 @@ function initProvLabels(){
   var DR=.017453293,host=document.getElementById('labels');
   WORLD.r.forEach(function(rg,i){
     if(!PROV[i].main)return;
-    var a=anchorOf(rg.p,rg.b),lo=a.lon*DR,la=a.lat*DR,cl=Math.cos(la),el=document.createElement('span');
+    var a=regAnchor(i),lo=a.lon*DR,la=a.lat*DR,cl=Math.cos(la),el=document.createElement('span');
     el.className='pv';el.textContent=rg.n;host.appendChild(el);
     PLABELS.push({x:cl*Math.cos(lo),y:Math.sin(la),z:-cl*Math.sin(lo),area:a.area,w:rg.n.length*5.8+8,el:el,vis:false});
   });

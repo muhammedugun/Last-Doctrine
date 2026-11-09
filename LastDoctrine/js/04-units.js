@@ -28,13 +28,13 @@ function sOf(m){return unitStats(m.uid,m.lv);}
 function bLabel(m){var u=unitOf(m.uid);
   if(m.xship){xpLabel(m);return;}
   m.el.textContent=unitLabel(m);m.el.dataset.doc=doctrineOf(m.own);m.el.title=unitName(m.uid,m.lv,m.own)+' ('+u.n+') · '+doctrineName(doctrineOf(m.own))+TX(' · Seviye ',' · Level ')+m.lv+TX(' · can ',' · HP ')+fmtN(m.hp)+' / '+fmtN(m.max);}
-function regAnchor(r){return REGA[r]||(REGA[r]=anchorOf(WORLD.r[r].p,WORLD.r[r].b));}
+function regAnchor(r){return REGA[r]||(REGA[r]=anchorInside(r,anchorOf(WORLD.r[r].p,WORLD.r[r].b)));}
 function makeTroop(uid,c,lon,lat,opt){
   var s=unitStats(uid,opt&&opt.lv);
   if(!s||c<0||isNaN(+lon)||isNaN(+lat))return -1;
   if(isGroundUnit(uid)){var sn=routeSnap(+lon,+lat,300);if(sn){lon=sn.lon;lat=sn.lat;}}
   var el=document.createElement('span');unitsEl.appendChild(el);
-  var mk=null;el.addEventListener('pointerdown',function(e){e.stopPropagation();});el.addEventListener('click',function(e){e.stopPropagation();if(typeof fireId!=='undefined'&&fireId&&troopOf(fireId)){fireClick(e.clientX,e.clientY);return;}if(mvId&&troopOf(mvId)){troopMoveClick(e.clientX,e.clientY);return;}if(mk)selectUnit(mk.id);});
+  var mk=null;el.addEventListener('pointerdown',function(e){e.stopPropagation();});el.addEventListener('click',function(e){e.stopPropagation();if(typeof fireId!=='undefined'&&fireId&&troopOf(fireId)){fireClick(e.clientX,e.clientY);return;}if(mvId&&troopOf(mvId)){troopMoveClick(e.clientX,e.clientY);return;}if(e.ctrlKey||e.metaKey){grpToggle(mk.id);return;}if(mk)selectUnit(mk.id);});
   var m={id:++UID,uid:uid,lv:s.lv,own:c,lon:+lon,lat:+lat,el:el,shown:false,vis:false,mission:!!(opt&&opt.mission),dest:null,path:null,hp:s.hp,max:s.hp};
   if(unitOf(uid).k==='aircraft'){m.base={lon:+lon,lat:+lat};m.baseR=findRegion(+lon,+lat);}
   mk=m;UNITS_ON.push(m);bLabel(m);fogDirty=true;return m.id;
@@ -43,7 +43,7 @@ function makeTroop(uid,c,lon,lat,opt){
    same spot: ground = same route point (MERGE_KM), air/sea = same point (MERGE_KM); produced troop = anywhere in the producing province's stack (TROOP_STACK_KM). */
 var MERGE_KM=1;
 function compAtk(m){return sOf(m).at.map(function(v){return v*(m.cp||1);});}
-function mergeInto(t,m){t.cp=(t.cp||1)+(m.cp||1);t.hp+=m.hp;t.max+=m.max;if(selU===m.id)selU=t.id;removeTroop(m.id);bLabel(t);fogDirty=true;return t;}
+function mergeInto(t,m){t.cp=(t.cp||1)+(m.cp||1);t.hp+=m.hp;t.max+=m.max;if(selU===m.id)selU=t.id;var _gi=selG.indexOf(m.id);if(_gi>=0){if(selG.indexOf(t.id)>=0)selG.splice(_gi,1);else selG[_gi]=t.id;}removeTroop(m.id);bLabel(t);fogDirty=true;return t;}
 function mergeCandidate(m,ref,km){
   if(m.own!==me||phase!=='play'||m.xship||isAirborne(m)&&!isHeli(m))return null;
   return UNITS_ON.find(function(x){return x!==m&&!x.xship&&x.own===m.own&&x.uid===m.uid&&x.lv===m.lv&&!x.dest&&!!x.mission===!!m.mission&&kmBetween(x,ref)<=km;})||null;
@@ -53,7 +53,10 @@ function removeTroop(id){
   var i=UNITS_ON.findIndex(function(x){return x.id===id;});if(i<0)return false;
   var m=UNITS_ON[i];if(m.el.parentNode)m.el.parentNode.removeChild(m.el);UNITS_ON.splice(i,1);
   if(mvId===id){mvId=0;if(canvas)canvas.classList.remove('mv');}
-  if(selU===id)selectUnit(0);fogDirty=true;return true;
+  var gi=selG.indexOf(id);if(gi>=0)selG.splice(gi,1);
+  if(selU===id){if(selG.length){selU=selG[selG.length-1];if(selG.length<2)selG=[];grpClass();troopSig='';}else selectUnit(0);}
+  else if(gi>=0){if(selG.length<2)selG=[];grpClass();troopSig='';}
+  fogDirty=true;return true;
 }
 /* damage is subtracted from the troop's single health value; when health reaches 0 the troop is destroyed */
 function damageTroop(id,amount){
@@ -111,16 +114,40 @@ function pickLL(cx,cy){
   tmp.copy(hit.point);spin.worldToLocal(tmp);tmp.normalize();
   return{lon:Math.atan2(-tmp.z,tmp.x)*57.29578,lat:Math.asin(tmp.y)*57.29578};
 }
+/* orders for the whole selection: move order of ONE troop towards a map click; returns '' or an error text */
+function orderMove(m,cx,cy){
+  if(isGroundUnit(m.uid))return groundMoveClick(m,cx,cy)||'';
+  if(isNavyUnit(m.uid))return seaMoveClick(m,cx,cy)||'';
+  var p=pickLL(cx,cy);if(!p)return TX('Hedef gezegenin üzerinde olmalı.','The target must be on the planet.');
+  var err=bDomainOk(m,p.lon,p.lat);if(err)return err;
+  return isJet(m)||isHeli(m)?airMoveTo(m,p.lon,p.lat):(m.path=null,m.dest={lon:p.lon,lat:p.lat},'');
+}
+function grpMembers(){   /* own, orderable troops of the current selection (the group, or just the selected troop) */
+  var p=selU?troopOf(selU):null,L=selG.map(troopOf).filter(function(x){return x&&x.own===me&&!x.xship;});
+  if(L.length>=2)return L;
+  return p&&p.own===me&&!p.xship?[p]:[];
+}
+function grpSet(ids){   /* ids: own troops, >=1 */
+  selectUnit(0);ids=ids.filter(function(i){return !!troopOf(i);});
+  if(!ids.length)return;
+  selU=ids[ids.length-1];selG=ids.length>1?ids.slice():[];grpClass();
+  troopMsg=ids.length>1?ids.length+TX(' birlik seçildi.',' troops selected.'):'';troopPanel(true);
+}
+function grpToggle(id){   /* Ctrl + click: add / remove one own troop to / from the group */
+  var m=troopOf(id);if(!m||m.own!==me||phase!=='play'||m.xship||!m.shown)return;
+  var cur=grpMembers().map(function(x){return x.id;}),i=cur.indexOf(id);
+  if(i>=0)cur.splice(i,1);else cur.push(id);
+  if(!cur.length){selectUnit(0);return;}
+  grpSet(cur);
+}
 function troopMoveClick(cx,cy){
   var m=troopOf(mvId);
   if(!m||m.own!==me){mvId=0;canvas.classList.remove('mv');return;}
-  if(isGroundUnit(m.uid)){var ge=groundMoveClick(m,cx,cy);if(ge){troopMsg=ge;troopPanel(true);return;}mvId=0;troopMsg='';canvas.classList.remove('mv');fogDirty=true;troopPanel(true);return;}
-  if(isNavyUnit(m.uid)){var se=seaMoveClick(m,cx,cy);if(se){troopMsg=se;troopPanel(true);return;}mvId=0;troopMsg='';canvas.classList.remove('mv');fogDirty=true;troopPanel(true);return;}
-  var p=pickLL(cx,cy);if(!p){troopMsg=TX('Hedef gezegenin üzerinde olmalı.','The target must be on the planet.');troopPanel(true);return;}
-  var err=bDomainOk(m,p.lon,p.lat);if(err){troopMsg=err;troopPanel(true);return;}
-  var ae=isJet(m)||isHeli(m)?airMoveTo(m,p.lon,p.lat):(m.path=null,m.dest={lon:p.lon,lat:p.lat},'');
-  if(ae){troopMsg=ae;troopPanel(true);return;}
-  mvId=0;troopMsg='';canvas.classList.remove('mv');fogDirty=true;troopPanel(true);
+  var G=grpMembers();if(G.indexOf(m)<0)G=[m];
+  var errs=[],ok=0;
+  G.forEach(function(g){var e=orderMove(g,cx,cy);if(e)errs.push(e);else ok++;});
+  if(!ok){troopMsg=errs[0];troopPanel(true);return;}
+  mvId=0;troopMsg=errs.length?errs.length+TX(' birlik bu hedefe gidemedi.',' troop(s) could not go to this target.'):'';canvas.classList.remove('mv');fogDirty=true;troopPanel(true);
 }
 /* ---- selected troop panel ---- */
 function bk(t,x,c){var e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e;}

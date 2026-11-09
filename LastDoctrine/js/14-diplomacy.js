@@ -170,7 +170,7 @@ function dipPreview(m,cx,cy){
   if(isGroundUnit(m.uid)){
     var t=groundClickTarget(m,cx,cy);if(t.err)return out;
     var from=routeSnap(m.lon,m.lat,40);if(!from)return out;
-    var wp=routePlan(from,t.sn);
+    var wp=routePlan(from,t.sn,m);
     if(wp){scan(wp);return out;}
     /* by sea: the walk to the port, then the LANDING province (rule applies at disembarkation) and the walk on to the target */
     var pl=xpCachedPlan(m,from,t.sn);if(pl.err)return out;

@@ -60,19 +60,25 @@ function routeSub(e,s1,s2){var E=RT.edges[e],out=[],v=E.len[1];
   if((s1<v&&s2>v)||(s1>v&&s2<v))out.push({lon:E.mid.lon,lat:E.mid.lat});
   var p=routeEdgePt(e,s2);out.push({lon:p.lon,lat:p.lat});return out;}
 /* shortest path between two network points -> waypoint list (without the start point), or null when not connected */
-function routePlan(A,B){
+/* PASS_PEN: extra cost (km) for every province a player's troop would have to enter WITHOUT permission (no alliance / military access / war).
+   Huge on purpose: the planner first minimises the number of such provinces, then the distance. If every route needs permission, the shortest of them is used. */
+var PASS_PEN=20000;
+function routePlan(A,B,mv){
   routeBuild();var R=RT,EA=R.edges[A.e],EB=R.edges[B.e];
   if(A.e===B.e)return routeSub(A.e,A.s,B.s);
+  var here=-1,pen={};
+  if(mv&&mv.own===me&&typeof dipMayEnter==='function')here=findRegion(mv.lon,mv.lat);
+  function np(n){if(here<0&&!(mv&&mv.own===me&&typeof dipMayEnter==='function'))return 0;if(n===here)return 0;if(pen[n]===undefined){var o=OWNER[n];pen[n]=(o===mv.own||dipMayEnter(mv.own,o))?0:PASS_PEN;}return pen[n];}
   var dist={},prev={},done={},heap=[];
   function push(n,d){heap.push([d,n]);var i=heap.length-1;while(i>0){var p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;var t=heap[p];heap[p]=heap[i];heap[i]=t;i=p;}}
   function pop(){var top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;var i=0,n=heap.length;for(;;){var l=2*i+1,r=l+1,m=i;if(l<n&&heap[l][0]<heap[m][0])m=l;if(r<n&&heap[r][0]<heap[m][0])m=r;if(m===i)break;var t=heap[m];heap[m]=heap[i];heap[i]=t;i=m;}}return top;}
   function seed(n,d){if(dist[n]===undefined||d<dist[n]){dist[n]=d;prev[n]=null;push(n,d);}}
-  seed(EA.a,A.s);seed(EA.b,EA.L-A.s);
+  seed(EA.a,A.s+np(EA.a));seed(EA.b,EA.L-A.s+np(EA.b));
   var goalA=B.s,goalB=EB.L-B.s,bestTot=1e18,bestEnd=-1;
   while(heap.length){var it=pop(),n=it[1],d=it[0];if(done[n])continue;done[n]=1;if(d>=bestTot)break;
     if(n===EB.a&&d+goalA<bestTot){bestTot=d+goalA;bestEnd=n;}
     if(n===EB.b&&d+goalB<bestTot){bestTot=d+goalB;bestEnd=n;}
-    (R.adj[n]||[]).forEach(function(x){var nd=d+R.edges[x.e].L;if(dist[x.to]===undefined||nd<dist[x.to]){dist[x.to]=nd;prev[x.to]={from:n,e:x.e};push(x.to,nd);}});}
+    (R.adj[n]||[]).forEach(function(x){var nd=d+R.edges[x.e].L+np(x.to);if(dist[x.to]===undefined||nd<dist[x.to]){dist[x.to]=nd;prev[x.to]={from:n,e:x.e};push(x.to,nd);}});}
   if(bestEnd<0)return null;
   var chain=[],n=bestEnd;while(prev[n]){chain.push(prev[n]);n=prev[n].from;}chain.reverse();
   var startNode=n,out=routeSub(A.e,A.s,startNode===EA.a?0:EA.L);
@@ -86,7 +92,7 @@ function groundMoveTo(m,snap,noXp){
   m.xp=null;
   var from=routeSnap(m.lon,m.lat,40);
   if(!from)return TX('Bu birlik rota ağı üzerinde değil, hareket edemez.','This troop is not on the route network and cannot move.');
-  var wp=routePlan(from,snap);
+  var wp=routePlan(from,snap,m);
   if(!wp)return noXp?TX('Bu noktaya giden bir kara rotası yok.','There is no land route to that point.'):xpOrder(m,from,snap);
   wp=wp.filter(function(w,i){return kmBetween(i?wp[i-1]:m,w)>.005;});
   if(!wp.length){m.dest=null;m.path=null;return '';}

@@ -17,7 +17,7 @@ function movePreviewPts(m,cx,cy){
   if(isGroundUnit(m.uid)){
     var t=groundClickTarget(m,cx,cy);if(t.err)return null;
     var from=routeSnap(m.lon,m.lat,40);if(!from)return null;
-    var wp=routePlan(from,t.sn);
+    var wp=routePlan(from,t.sn,m);
     return [m].concat(wp&&wp.length?wp:[{lon:t.sn.lon,lat:t.sn.lat}]);   /* no land route (sea crossing): straight hint */
   }
   if(isNavyUnit(m.uid)){

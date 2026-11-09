@@ -42,7 +42,7 @@ function troopPanel(force){
   if(!m||!m.shown){if(!troopEl.hidden){troopEl.hidden=true;troopSig='';}document.body.classList.remove('troopOpen');return;}
   var u=sOf(m),own=m.own===me&&phase==='play',ally=isAlly(m.own),cp=m.cp||1,know=own||ally;
   if(tdSplitFor!==m.id){tdSplitFor=m.id;tdSplitOpen=false;scMsg='';}
-  var sig=[m.id,m.lv,Math.ceil(m.hp),Math.ceil(m.max),cp,own,ally,!!m.dest,!!m.mission,!!m.rtb,!!m.cont,m.task||'',mvId===m.id,fireId===m.id,!!m.auto,!!m.fireAt,atWar(m.own)?1:0,troopMsg,scMsg,tdSplitOpen,tdSplitN,
+  var sig=[m.id,m.lv,Math.ceil(m.hp),Math.ceil(m.max),cp,own,ally,!!m.dest,!!m.mission,!!m.rtb,!!m.cont,m.task||'',mvId===m.id,fireId===m.id,isAuto(m),!!m.fireAt,selG.join(','),atWar(m.own)?1:0,troopMsg,scMsg,tdSplitOpen,tdSplitN,
     (m._fight?1:0)+''+(m._hit?1:0)+(m._blk?1:0),m.xship?(m.cargo||[]).length+':'+(m.xcombat?1:0)+':'+(m.xarrived?Math.ceil(m.xhold||0):''):'',m.xp?m.xp.port+'>'+m.xp.landing:''].join('|');
   if(force||sig!==troopSig||troopEl.hidden){
     troopSig=sig;troopEl.innerHTML='';troopEl.hidden=false;document.body.classList.add('troopOpen');
@@ -60,8 +60,9 @@ function troopPanel(force){
           fireId=fireId===m.id?0:m.id;if(fireId)mvId=0;
           troopMsg=fireId?TX('Hedef için haritada düşman bir devlete ya da birliğe tıkla (menzil: ','Click an enemy state or unit on the map (range: ')+fmtN(u.ar)+' km).':'';
           canvas.classList.toggle('mv',!!fireId);troopPanel(true);},{on:fireId===m.id||!!m.fireAt});
-        tdBtn(acts,'bolt',TX('Otomatik ateş: ','Auto-fire: ')+(m.auto?TX('açık','on'):TX('kapalı','off')),function(){m.auto=!m.auto;if(m.auto)m.fireAt=null;troopPanel(true);},{on:!!m.auto});}
-      if(m.dest)tdBtn(acts,'stop',TX('Durdur','Stop'),function(){if(isJet(m)&&m.mission)airAbort(m);else{m.dest=null;m.path=null;}troopPanel(true);},{warn:true});
+        tdBtn(acts,'bolt',TX('Otomatik ateş: ','Auto-fire: ')+(isAuto(m)?TX('açık','on'):TX('kapalı','off')),function(){var v=!isAuto(m);grpMembers().concat([m]).forEach(function(g){if(g.uid==='missile_launcher'){g.auto=v;if(v)g.fireAt=null;}});troopPanel(true);},{on:isAuto(m)});}
+      var GM=grpMembers();if(GM.indexOf(m)<0)GM=[m];
+      if(GM.some(function(g){return g.dest;}))tdBtn(acts,'stop',TX('Durdur','Stop'),function(){GM.forEach(function(g){if(isJet(g)&&g.mission)airAbort(g);else{g.dest=null;g.path=null;}});troopPanel(true);},{warn:true});
       if(u.k==='aircraft'){
         if(m.mission)tdBtn(acts,'rtb',TX('Üsse dön','Return to base'),function(){airAbort(m);troopPanel(true);});
         tdBtn(acts,'loop',TX('Sürekli görev: ','Continuous mission: ')+(m.cont?TX('açık','on'):TX('kapalı','off')),function(){m.cont=!m.cont;troopPanel(true);},{on:!!m.cont});}
@@ -113,6 +114,7 @@ function troopPanel(force){
     var own_=bk('div',null,'tdOwn');own_.textContent=COUNTRIES[m.own].n+(own?TX(' (sen)',' (you)'):ally?TX(' (müttefik)',' (ally)'):atWar(m.own)?TX(' (savaşta)',' (at war)'):'');ac.appendChild(own_);
     if(m.xship&&know)ac.appendChild(bk('small',TX('Yük: ','Cargo: ')+(m.cargo&&m.cargo.length?xpCargoText(m):TX('boş','empty'))+' · '+TX('Çıkarma: ','Landing: ')+xpName(m.xland)+(m.xarrived&&m.xhold>0?TX(' · yanaşıyor: ',' · approaching: ')+hrs(m.xhold):'')+(m.xcombat?TX(' · ÇATIŞMADA',' · IN COMBAT'):'')));
     if(m.xp&&know)ac.appendChild(bk('small',TX('Deniz yolculuğu: ','Sea transit: ')+xpName(m.xp.port)+' → '+xpName(m.xp.landing)));
+    if(own&&grpMembers().length>1)ac.appendChild(bk('small',TX('Grup: ','Group: ')+grpMembers().length+TX(' birlik seçili · emirler hepsine uygulanır',' units selected · orders apply to all'),'tdMsg'));
     if(troopMsg)ac.appendChild(bk('small',troopMsg,'tdMsg'));
     if(scMsg)ac.appendChild(bk('small',scMsg,'tdMsg'));
     body.appendChild(ac);

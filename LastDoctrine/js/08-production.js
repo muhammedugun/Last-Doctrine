@@ -35,7 +35,7 @@ var UNITS=[
   {id:'howitzer',k:'longrange',tc:'longrange',fm:'a',rt:1,n:'Obüs',c:[700,500],man:2,t:20,sp:15,hp:30,ar:60,vr:15,at:[5, 4, 5, 0, 0, 0, 0],df:[2.5, 2.5, 3, 1, 0.5, 2, 0]},
   {id:'mlrs',k:'longrange',tc:'longrange',fm:'a',rt:2,n:'Çoklu Roketatar',c:[900,600],man:2,t:24,sp:18,hp:35,ar:100,vr:15,at:[6.5, 5, 6.5, 0, 0, 0, 0],df:[2.5, 2.5, 3, 1, 0.5, 2, 0]},
   {id:'air_defense',k:'longrange',tc:'longrange',fm:'d',rt:2,n:'Hava Savunma Sistemi',c:[1000,600],man:2,t:28,sp:18,hp:40,ar:150,vr:160,at:[0, 0, 0, 6, 7, 0, 0],df:[3, 3, 3.5, 1.5, 1.5, 2, 0]},
-  {id:'missile_launcher',k:'longrange',tc:'longrange',fm:'a',rt:3,n:'Balistik / Hipersonik Füze Rampası',c:[2200,1200],man:3,t:48,sp:15,hp:35,ar:800,vr:10,at:[9, 8, 9, 0, 0, 0, 0],df:[2, 2, 2.5, 1, 0.5, 2, 0],lvs:[{},{},{ar:1500}]},
+  {id:'missile_launcher',k:'longrange',tc:'longrange',fm:'a',rt:3,n:'Balistik / Hipersonik Füze Rampası',c:[2200,1200],man:3,t:48,sp:15,hp:35,ar:800,mn:50,vr:10,at:[9, 8, 9, 0, 0, 0, 0],df:[2, 2, 2.5, 1, 0.5, 2, 0],lvs:[{},{},{ar:1500}]},
   {id:'recon_heli',k:'heli',tc:'heli',fm:'d',rt:1,n:'Keşif Helikopteri',c:[600,300],man:1,t:16,sp:160,hp:25,ar:10,vr:80,at:[1, 0.5, 1, 1, 0, 0, 0],df:[1.5, 1, 1, 1.5, 1.5, 1, 0.5]},
   {id:'attack_heli',k:'heli',tc:'heli',fm:'d',rt:2,n:'Saldırı Helikopteri',c:[1400,800],man:2,t:30,sp:150,hp:50,ar:40,vr:40,at:[4.5, 6.5, 4.5, 3, 0, 3, 2],df:[2.5, 2, 1.5, 3, 2.5, 2, 0.5]},
   {id:'fighter',k:'aircraft',tc:'aircraft',fm:'d',rt:3,n:'Av Uçağı',c:[1800,900],man:2,t:36,sp:900,hp:45,ar:80,vr:100,at:[1.5, 1.5, 1.5, 6, 8, 2, 0],df:[1, 1, 1, 3, 5, 2, 0],mr:1500},
@@ -54,12 +54,12 @@ function unitClass(u){return UNIT_CLASSES.find(function(c){return c.id===u.k;}).
    direct fire: the target must be in range AND detected; area damage (missile, bombing): range alone is enough. */
 function inAtkRange(u,distKm){return distKm<=u.ar;}
 function inSightRange(u,distKm){return distKm<=u.vr;}
-function canAttack(u,distKm,detected){return inAtkRange(u,distKm)&&(u.fm==='a'||!!detected);}
+function canAttack(u,distKm,detected){return inAtkRange(u,distKm)&&!(u.mn&&distKm<u.mn)&&(u.fm==='a'||!!detected);}
 function fireName(u){return u.fm==='a'?TX('Alan hasarı (görüş gerekmez)','Area damage (no sight needed)'):TX('Doğrudan ateş (tespit gerekir)','Direct fire (target must be detected)');}
 function targetName(id){return TARGETS.find(function(t){return t.id===id;}).n;}
 function dmgTxt(arr){return TARGETS.map(function(t,i){return t.n+' '+fmtKm(arr[i]);}).join(' · ');}
 function fmtKm(v){return LANG==='tr'?String(v).replace('.',','):String(v);}
-function statTxt(u){return TX('Hız ','Speed ')+fmtKm(u.sp)+TX(' km/s · Can ',' km/h · HP ')+u.hp+TX(' · Saldırı menzili ',' · Attack range ')+fmtKm(u.ar)+TX(' km · Görüş ',' km · Sight ')+fmtKm(u.vr)+' km · '+fireName(u)+TX(' · Hedef sınıfı ',' · Target class ')+targetName(u.tc)+(u.mr!=null?TX(' · Hareket menzili ',' · Movement range ')+fmtKm(u.mr)+' km':'');}
+function statTxt(u){return TX('Hız ','Speed ')+fmtKm(u.sp)+TX(' km/s · Can ',' km/h · HP ')+u.hp+TX(' · Saldırı menzili ',' · Attack range ')+fmtKm(u.ar)+TX(' km · Görüş ',' km · Sight ')+fmtKm(u.vr)+' km · '+fireName(u)+TX(' · Hedef sınıfı ',' · Target class ')+targetName(u.tc)+(u.mn?TX(' · Asgari menzil ',' · Min range ')+fmtKm(u.mn)+' km':'')+(u.mr!=null?TX(' · Hareket menzili ',' · Movement range ')+fmtKm(u.mr)+' km':'');}
 /* A.4: unit cost (Money, Materials) and production time at level 2 / 3 grow by x1.25 / x1.5 (health, attack and defence use the same factors, see LV_STAT in 04-units.js).
    Building level only changes the production SPEED (LVL_MULT x1 / x1.5 / x2) and the level of the troop produced. */
 var LV_UNIT=[1,1.25,1.5];
@@ -128,73 +128,122 @@ function advanceProduction(dh){
   if(ch)afterBld();else updateProg();
 }
 function updateProg(){
-  if(bldEl.hidden||selIdx<0)return;var pv=PROV[selIdx];
-  var els=bldEl.querySelectorAll('[data-prog]');
-  for(var i=0;i<els.length;i++){var el=els[i],k=el.getAttribute('data-prog').split(':'),txt='';
-    if(k[0]==='c'){var c=consOf(selIdx,k[1]);if(c)txt=(c.to===1?TX('İnşaat: ','Construction: '):TX('Yükseltme: ','Upgrade: '))+hrs(c.left)+TX(' kaldı',' left');}
-    else if(k[0]==='q'){var o=bldOf(selIdx,k[1]);if(o&&o.q.length){var u=unitOf(o.q[0].u);txt=hrs(Math.max(0,(unitTime(u,o.q[0].lv)-o.p)/(lvlMult(o.l)*eff(selIdx))))+TX(' kaldı',' left');}}
+  if(bmEl.hidden||selIdx<0)return;var pv=PROV[selIdx],i,el,k;
+  var els=bmEl.querySelectorAll('[data-prog]');
+  for(i=0;i<els.length;i++){el=els[i];k=el.getAttribute('data-prog').split(':');var txt='';
+    if(k[0]==='c'||k[0]==='ct'){var c=consOf(selIdx,k[1]);if(c)txt=k[0]==='ct'?hrs(c.left):(c.to===1?TX('İnşaat: ','Construction: '):TX('Yükseltme: ','Upgrade: '))+hrs(c.left)+TX(' kaldı',' left');}
+    else if(k[0]==='q'||k[0]==='qt'){var o=bldOf(selIdx,k[1]);if(o&&o.q.length){var u=unitOf(o.q[0].u),rem=hrs(Math.max(0,(unitTime(u,o.q[0].lv)-o.p)/(lvlMult(o.l)*eff(selIdx))));txt=k[0]==='qt'?rem:rem+TX(' kaldı',' left');}}
     else if(k[0]==='e'){var e=eff(selIdx);txt=pv.pen&&e<1?TX('Fetih cezası: verim %','Conquest penalty: efficiency %')+Math.round(e*100)+' ('+hrs(penLeft(pv))+')':'';}
     if(el.textContent!==txt)el.textContent=txt;}
+  var bars=bmEl.querySelectorAll('[data-bar]');
+  for(i=0;i<bars.length;i++){el=bars[i];k=el.getAttribute('data-bar').split(':');var p=0;
+    if(k[0]==='c'){var cc=consOf(selIdx,k[1]);p=cc?1-cc.left/cc.tot:0;}
+    else{var oo=bldOf(selIdx,k[1]);p=oo&&oo.q.length?oo.p/unitTime(unitOf(oo.q[0].u),oo.q[0].lv):0;}
+    var w=pct(p).toFixed(1)+'%';if(el.style.width!==w)el.style.width=w;}
 }
 function afterBld(){resShown='';drawRes();renderBuild(true);}
 function costTxt(c){return c[0]+TX(' Para + ',' Money + ')+c[1]+TX(' Malzeme',' Materials');}
 function descOf(id){var b=BUILDINGS.find(function(x){return x.id===id;});return b.d+(b.out?' (+'+b.rates.join(' / +')+TX(' /saat · Sv.1 / Sv.2 / Sv.3)',' /h · Lv.1 / Lv.2 / Lv.3)'):unitsOfB(id).length?TX(' (üretim hızı ×1 / ×1,5 / ×2; üretilen birliğin seviyesi = bina seviyesi)',' (production speed ×1 / ×1.5 / ×2; unit level = building level)'):'');}
+/* ---------- "Buildings & production" window (reference layout) ----------
+   banner (province name) -> 3 status boxes (construction / mobilization / slots) -> class tabs -> requirement table (picture, name, cost, time, START).
+   Tabs: Buildings | one per unit class (needs its building) | Economy (trade panel #trd moves in here for own provinces). */
+var bmEl=document.getElementById('bm'),bmTitle=document.getElementById('bmTitle'),bmE=document.getElementById('bmE'),bmHeld=false,bmTitleSig='';
+var BM_STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.2 5.8 20.9l1.6-7L2 9.2l7.1-.6z"/></svg>';
+var BM_CLS_ICON={infantry:'infantry',armor:'tank',longrange:'howitzer',heli:'attack_heli',aircraft:'fighter',navy:'destroyer'};
+var RQ_SVG={money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9v.01M18 15v.01"/>',mat:'<path d="M3 8l9-4 9 4v8l-9 4-9-4zM3 8l9 4 9-4M12 12v8"/>',man:'<circle cx="12" cy="7" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'};
+var BM_ROMAN=['I','II','III'];
+function bmSvg(path){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';}
+function rqN(v){var t=v>=1000?(v/1000).toFixed(1)+'K':String(Math.round(v));return LANG==='tr'?t.replace('.',','):t;}
+/* requirement list [[res, amount], ...]; an amount we cannot pay is shown red */
+function rqHtml(list){return list.map(function(x){var have=x[0]==='money'?ECO.money:x[0]==='mat'?ECO.mat:ECO.man,nm=x[0]==='money'?TX('Para','Money'):x[0]==='mat'?TX('Malzeme','Materials'):TX('İnsan Gücü','Manpower');
+  return '<span class="rq '+x[0]+(have<x[1]?' no':'')+'" title="'+nm+'">'+bmSvg(RQ_SVG[x[0]])+'<b>'+rqN(x[1])+'</b></span>';}).join('');}
+function bmRow(x){
+  return '<div class="bmr'+(x.cls?' '+x.cls:'')+'"><span class="bmInfo" title="'+esc(x.tip||'')+'"><i></i></span><span class="bmPic">'+x.pic+'</span>'
+    +'<div class="bmNm"><span class="bmLvb">'+x.lv+'</span><div><b>'+esc(x.name)+'</b><small>'+esc(x.sub||'')+'</small></div></div>'
+    +'<div class="bmReq">'+x.req+'</div><div class="bmTm">'+x.time+'</div><div class="bmAct">'+x.act+'</div></div>';
+}
+function bmBtn(label,act,dis,tip,cls){return '<button type="button" class="bmGo'+(cls?' '+cls:'')+'" data-do="'+act+'"'+(dis?' disabled':'')+(tip?' title="'+esc(tip)+'"':'')+'>'+label+'</button>';}
+function bmTime(h,key){return '<span class="bmT"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>'+(key?'<em data-prog="'+key+'"></em>':hrs(h))+'</span>';}
+function bmPlace(own){var want=own?bmE:provDrawer;if(trdEl.parentNode!==want)want.appendChild(trdEl);}
+function bmClose(){provOpen=false;provSig='';renderProv(true);renderBuild(true);renderTrade(true);}
 function renderBuild(force){
-  var r=selIdx;
-  if(phase!=='play'||me<0||r<0||OWNER[r]!==me||provEl.hidden){bldEl.hidden=true;bldSig=null;return;}
-  var pv=PROV[r],used=usedSlots(pv),free=pv.slots-used,rows=[];
-  cSlot.textContent=used+' / '+pv.slots;
-  pv.buildings.forEach(function(o){var b=BUILDINGS.find(function(x){return x.id===o.t;}),max=o.l>=MAX_LVL,busy=!!consOf(r,o.t),c=max?null:bCost(b,o.l+1);
-    rows.push({k:'u',id:o.t,n:b.n,l:o.l,c:c,busy:busy,ok:!max&&!busy&&canPay(c)});});
-  pv.cons.forEach(function(c){if(c.to===1){var b=BUILDINGS.find(function(x){return x.id===c.t;});rows.push({k:'n',id:c.t,n:b.n});}});
-  BUILDINGS.forEach(function(b){if(bldOf(r,b.id)||consOf(r,b.id)||!allowed(r,b))return;var c=bCost(b,1);rows.push({k:'b',id:b.id,n:b.n,c:c,ok:free>0&&canPay(c)});});
-  var sig=r+JSON.stringify(rows.map(function(x){return[x.k,x.id,x.l,x.ok,x.busy];}))+free+(pv.pen?1:0)+'|'+JSON.stringify(pv.buildings.map(function(o){return[o.l,o.q.map(function(q){return q.u+':'+q.lv;}),unitsOfB(o.t).map(function(u){return canPay(unitCost(u,queueLv(o,u.id)))&&ECO.man>=u.man?1:0;})];}))+bTab;
+  var r=selIdx,own=phase==='play'&&me>=0&&r>=0&&OWNER[r]===me&&!provEl.hidden;
+  bmPlace(own);
+  if(!own||!provOpen){bmEl.hidden=true;bldSig=null;return;}
+  if(bmHeld&&!force)return;
+  var pv=PROV[r],used=usedSlots(pv),free=pv.slots-used,i;
+  var cur=UNIT_CLASSES.find(function(c){return c.id===bTab;});
+  if(cur&&!bldOf(r,cur.b))bTab='b';
+  if(bTab!=='b'&&bTab!=='e'&&!UNIT_CLASSES.some(function(c){return c.id===bTab;}))bTab='b';
+  cur=UNIT_CLASSES.find(function(c){return c.id===bTab;});
+  /* --- status boxes --- */
+  var none=function(svg,t){return '<div class="bmNone">'+bmSvg(svg)+'<span>'+t+'</span></div>';};
+  var consH=pv.cons.length?pv.cons.map(function(c){var b=bOf(c.t);
+    return '<div class="bmIt"><span class="bmIc">'+ico(c.t)+'</span><div class="bmTx"><b>'+esc(b.n)+'</b><small>'+(c.to===1?TX('İnşaat','Construction'):TX('Yükseltme → Sv.','Upgrade → Lv.')+c.to)+' · <em data-prog="ct:'+c.t+'"></em></small><span class="pb"><u data-bar="c:'+c.t+'"></u></span></div></div>';}).join('')
+    :none('<path d="M3 21h18M6 21V8l8-4v17M14 9h4v12M9 11v.01M9 15v.01"/>',TX('HİÇBİR ŞEY İNŞA EDİLMİYOR','NOTHING IS BEING CONSTRUCTED'));
+  var mobH='';
+  pv.buildings.forEach(function(o){if(!o.q.length)return;var u0=unitOf(o.q[0].u),chips='';
+    for(i=1;i<o.q.length;i++)chips+='<button type="button" class="bmChip" data-do="cx:'+o.t+':'+i+'" title="'+esc(unitName(o.q[i].u,o.q[i].lv||1,me))+' · '+TX('İptal (tam iade)','Cancel (full refund)')+'">'+unitIcon(o.q[i].u)+'<s>×</s></button>';
+    mobH+='<div class="bmIt"><span class="bmIc">'+unitIcon(u0.id)+'</span><div class="bmTx"><b>'+esc(unitName(u0.id,o.q[0].lv||1,me))+'</b><small>'+o.q.length+' / '+UNIT_QUEUE+' · <em data-prog="qt:'+o.t+'"></em></small><span class="pb"><u data-bar="q:'+o.t+'"></u></span>'+(chips?'<span class="bmChips">'+chips+'</span>':'')+'</div></div>';});
+  if(!mobH)mobH=none('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4"/>',TX('HİÇBİR BİRLİK ÜRETİLMİYOR','NOTHING IS BEING MOBILIZED'));
+  var sq='';for(i=0;i<pv.slots;i++)sq+='<i class="'+(i<used?'on':'')+'"></i>';
+  var slotH='<div class="bmNone bmSl">'+bmSvg('<path d="M3 21V10l6 3V9l6 3V5h3v16zM7 21v-3M12 21v-3"/>')+'<span>'+TX('BİNA SLOTU ','BUILDING SLOTS ')+used+' / '+pv.slots+'</span><span class="bmSq">'+sq+'</span>'+(pv.pen?'<small data-prog="e:0"></small>':'')+'</div>';
+  /* --- tabs --- */
+  var tabs='<button type="button" data-tab="b" class="'+(bTab==='b'?'on':'')+'" title="'+TX('Binalar','Buildings')+'" aria-label="'+TX('Binalar','Buildings')+'">'+bmSvg('<path d="M3 21V10l6 3V9l6 3V5h3v16zM7 21v-3M12 21v-3"/>')+'</button>';
+  UNIT_CLASSES.forEach(function(c){var nb=!bldOf(r,c.b);
+    tabs+='<button type="button" data-tab="'+c.id+'" class="'+(bTab===c.id?'on':'')+'"'+(nb?' disabled':'')+' title="'+esc(c.n+(nb?' · '+bOf(c.b).n+TX(' gerekir',' required'):''))+'" aria-label="'+esc(c.n)+'">'+unitIcon(BM_CLS_ICON[c.id])+'</button>';});
+  tabs+='<button type="button" data-tab="e" class="'+(bTab==='e'?'on':'')+'" title="'+TX('Ekonomi ve ticaret','Economy & trade')+'" aria-label="'+TX('Ekonomi ve ticaret','Economy & trade')+'">'+bmSvg(RQ_SVG.money)+'</button>';
+  /* --- table rows --- */
+  var rows='',noteNo=TX('Yetersiz kaynak','Not enough resources');
+  if(bTab==='b'){
+    BUILDINGS.forEach(function(b){
+      if(!allowed(r,b))return;
+      var o=bldOf(r,b.id),c=consOf(r,b.id),d=descOf(b.id);
+      if(o){var max=o.l>=MAX_LVL,cost=max?null:bCost(b,o.l+1),ok=!max&&!c&&canPay(cost);
+        rows+=bmRow({pic:ico(b.id),lv:BM_ROMAN[o.l-1],name:b.n,sub:d,tip:d,
+          req:max?'<span class="bmDash">—</span>':rqHtml([['money',cost[0]],['mat',cost[1]]]),
+          time:max?'<span class="bmDash">—</span>':c?bmTime(0,'ct:'+b.id)+'<span class="pb"><u data-bar="c:'+b.id+'"></u></span>':bmTime(bHours(b.id,o.l+1)),
+          act:c?'<span class="bmSt">'+TX('YÜKSELTİLİYOR','UPGRADING')+'</span>':bmBtn(max?TX('MAKS.','MAX'):TX('YÜKSELT','UPGRADE'),'up:'+b.id,!ok,max?'':ok?'':noteNo,'up')});}
+      else if(c){
+        rows+=bmRow({cls:'cons',pic:ico(b.id),lv:BM_ROMAN[0],name:b.n,sub:d,tip:d,req:'',time:bmTime(0,'ct:'+b.id)+'<span class="pb"><u data-bar="c:'+b.id+'"></u></span>',act:'<span class="bmSt">'+TX('İNŞA EDİLİYOR','BUILDING')+'</span>'});}
+      else{var c1=bCost(b,1),ok1=free>0&&canPay(c1);
+        rows+=bmRow({pic:ico(b.id),lv:BM_ROMAN[0],name:b.n,sub:d,tip:d,req:rqHtml([['money',c1[0]],['mat',c1[1]]]),time:bmTime(bHours(b.id,1)),
+          act:bmBtn(TX('BAŞLAT','START'),'bld:'+b.id,!ok1,free<=0?TX('Boş slot yok','No free slots'):ok1?'':noteNo)});}
+    });
+    if(!rows)rows='<div class="bmEmpty">'+TX('Bu eyalette kurulabilecek bina yok.','No buildings can be built in this province.')+'</div>';
+  }else if(cur){
+    var o2=bldOf(r,cur.b);
+    unitsOfB(o2.t).filter(function(u){return u.k===cur.id;}).forEach(function(u){
+      var lv=queueLv(o2,u.id),c=unitCost(u,lv),st=unitStats(u.id,o2.l),full=o2.q.length>=UNIT_QUEUE,ok=!full&&canPay(c)&&ECO.man>=u.man;
+      var tip=u.n+' ('+unitClass(u)+')\n'+statTxt(st)+'\n'+TX('Saldırı: ','Attack: ')+dmgTxt(st.at)+'\n'+TX('Savunma: ','Defense: ')+dmgTxt(st.df);
+      rows+=bmRow({pic:unitIcon(u.id),lv:BM_ROMAN[lv-1]||lv,name:unitName(u.id,lv,me),sub:statTxt(st),tip:tip,
+        req:rqHtml([['money',c[0]],['mat',c[1]],['man',u.man]]),time:bmTime(unitTime(u,lv)/lvlMult(o2.l)),
+        act:bmBtn(o2.q.length?TX('KUYRUĞA EKLE','QUEUE'):TX('BAŞLAT','START'),'unit:'+o2.t+':'+u.id,!ok,full?TX('Üretim kuyruğu dolu','Queue full'):ok?'':ECO.man<u.man&&canPay(c)?TX('Yetersiz insan gücü','Not enough manpower'):noteNo)});});
+    if(!rows)rows='<div class="bmEmpty">'+TX('Bu binada üretilebilecek birim yok (araştırma gerekir).','Nothing to produce here yet (research required).')+'</div>';
+  }
+  var hd='<div class="bmHd"><div class="c1">'+(bTab==='b'?TX('BİNA','BUILDING'):TX('BİRLİK','UNIT'))+'</div><div>'+TX('GEREKSİNİMLER','REQUIREMENTS')+'</div><div>'+TX('TAMAMLANMA SÜRESİ','COMPLETION TIME')+'</div><div>'+TX('BAŞLAT','START')+'</div></div>';
+  var html='<div class="bmTop"><div class="bmBox">'+consH+'</div><div class="bmBox">'+mobH+'</div><div class="bmBox wide">'+slotH+'</div></div>'
+    +'<div class="rtabs bmTabs">'+tabs+'</div>'
+    +(bTab==='e'?'':hd+'<div class="bmRows">'+rows+'</div>');
+  /* --- paint (only when the markup changed; progress text/bars are updated in place by updateProg) --- */
+  var ts=WORLD.r[r].n;if(ts!==bmTitleSig){bmTitleSig=ts;bmTitle.innerHTML='<span class="rdoc">'+BM_STAR+'</span>'+esc(ts);}
+  bmEl.hidden=false;bmE.hidden=bTab!=='e';bmEl.classList.toggle('eco',bTab==='e');
+  var sig=r+'|'+html;
   if(!force&&sig===bldSig){updateProg();return;}bldSig=sig;
-  bldEl.innerHTML='';bldEl.hidden=false;
-  function head(t){var h=document.createElement('h3');h.textContent=t;bldEl.appendChild(h);}
-  function note(key){var d=document.createElement('div');d.className='row';var s=document.createElement('small');s.setAttribute('data-prog',key);d.appendChild(s);bldEl.appendChild(d);}
-  function row(x){
-    var d=document.createElement('div');d.className='row';
-    var l=document.createElement('div'),t=document.createElement('span'),sm=document.createElement('small'),bt=document.createElement('button');
-    bt.type='button';
-    if(x.k==='u'){t.textContent=x.n+TX(' · Seviye ',' · Level ')+x.l+' / '+MAX_LVL;sm.textContent=descOf(x.id)+' · '+(x.c?costTxt(x.c)+' · '+hrs(bHours(x.id,x.l+1)):TX('En yüksek seviye','Max level'));bt.textContent=x.c?TX('Yükselt','Upgrade'):TX('Maks.','Max');bt.disabled=!x.ok;
-      bt.addEventListener('click',function(){upgradeAt(r,x.id);});}
-    else{t.textContent=x.n;sm.textContent=descOf(x.id)+' · '+costTxt(x.c)+' · '+hrs(bHours(x.id,1));bt.textContent=TX('Kur','Build');bt.disabled=!x.ok;
-      bt.addEventListener('click',function(){buildAt(r,x.id);});}
-    l.appendChild(t);l.appendChild(sm);d.appendChild(l);d.appendChild(bt);bldEl.appendChild(d);
-    if(x.busy)note('c:'+x.id);}
-  function queueUi(o,cls){
-    var b=BUILDINGS.find(function(x){return x.id===o.t;}),us=unitsOfB(o.t).filter(function(u){return !cls||u.k===cls;});if(!us.length)return;
-    head(b.n+TX(' · üretim kuyruğu (',' · production queue (')+o.q.length+' / '+UNIT_QUEUE+')');
-    o.q.forEach(function(q,i){var u=unitOf(q.u),d=document.createElement('div');d.className='row';var l=document.createElement('div'),t=document.createElement('span'),sm=document.createElement('small');
-      t.textContent=(i===0?TX('Üretiliyor: ','Producing: '):TX((i+1)+'. sırada: ','Queue #'+(i+1)+': '))+unitName(u.id,q.lv||1,me)+TX(' (Sv.',' (Lv.')+(q.lv||1)+')';l.appendChild(t);
-      if(i===0){sm.setAttribute('data-prog','q:'+o.t);l.appendChild(sm);}
-      d.appendChild(l);
-      if(i>0){var bt=document.createElement('button');bt.type='button';bt.textContent=TX('İptal','Cancel');bt.addEventListener('click',function(){cancelUnit(r,o.t,i);});d.appendChild(bt);}
-      bldEl.appendChild(d);});
-    us.forEach(function(u){var d=document.createElement('div');d.className='row';var l=document.createElement('div'),t=document.createElement('span'),sm=document.createElement('small'),bt=document.createElement('button');
-      t.textContent=unitName(u.id,queueLv(o,u.id),me)+' ('+unitClass(u)+TX(') · Sv.',') · Lv.')+o.l+TX(' birlik',' unit');var qlv=queueLv(o,u.id),qc=unitCost(u,qlv);sm.textContent=costTxt(qc)+' + '+u.man+TX(' İnsan Gücü · ',' Manpower · ')+hrs(unitTime(u,qlv)/lvlMult(o.l))+TX(' · 1 emir = 1 birlik',' · 1 order = 1 unit');var st=document.createElement('small');st.style.display='block';st.textContent=statTxt(unitStats(u.id,o.l));var sa=document.createElement('small');sa.style.display='block';sa.textContent=TX('Saldırı: ','Attack: ')+dmgTxt(unitStats(u.id,o.l).at);var sd=document.createElement('small');sd.style.display='block';sd.textContent=TX('Savunma: ','Defense: ')+dmgTxt(unitStats(u.id,o.l).df);
-      bt.type='button';bt.textContent=TX('Kuyruğa ekle','Queue');bt.disabled=o.q.length>=UNIT_QUEUE||!canPay(qc)||ECO.man<u.man;
-      bt.addEventListener('click',function(){queueUnit(r,o.t,u.id);});l.appendChild(t);l.appendChild(sm);l.appendChild(st);l.appendChild(sa);l.appendChild(sd);d.appendChild(l);d.appendChild(bt);bldEl.appendChild(d);});
-  }
-  var built=rows.filter(function(x){return x.k==='u';}),avail=rows.filter(function(x){return x.k==='b';}),pend=rows.filter(function(x){return x.k==='n';});
-  var cur=UNIT_CLASSES.find(function(c){return c.id===bTab;});if(cur&&!bldOf(r,cur.b)){bTab='b';cur=null;}
-  var tabs=document.createElement('div');tabs.className='tabs';
-  function tab(id,label,dis,tip){var tb=document.createElement('button');tb.type='button';tb.className='tb'+(bTab===id?' on':'');tb.textContent=label;tb.disabled=!!dis;if(tip)tb.title=tip;tb.addEventListener('click',function(){bTab=id;renderBuild(true);});tabs.appendChild(tb);}
-  tab('b',TX('Binalar','Buildings'));
-  UNIT_CLASSES.forEach(function(c){var nb=!bldOf(r,c.b);tab(c.id,c.n,nb,nb?BUILDINGS.find(function(x){return x.id===c.b;}).n+TX(' gerekir',' required'):'');});
-  bldEl.appendChild(tabs);
-  if(cur){
-    var o=bldOf(r,cur.b);
-    if(pv.pen)note('e:0');
-    queueUi(o,cur.id);
-  }else{
-    head(TX('Binalar (','Buildings (')+used+' / '+pv.slots+TX(' slot)',' slots)'));
-    if(pv.pen)note('e:0');
-    if(!built.length&&!pend.length){var e=document.createElement('div');e.className='row';e.textContent=TX('Henüz bina yok.','No buildings yet.');e.style.color='var(--dim)';bldEl.appendChild(e);}
-    built.forEach(row);
-    pend.forEach(function(x){var d=document.createElement('div');d.className='row';var l=document.createElement('div'),t=document.createElement('span'),sm=document.createElement('small');t.textContent=x.n+TX(' · inşa ediliyor',' · under construction');sm.setAttribute('data-prog','c:'+x.id);l.appendChild(t);l.appendChild(sm);d.appendChild(l);bldEl.appendChild(d);});
-    if(free>0){head(TX('Bina kur','Construct building'));avail.forEach(row);}else{var f=document.createElement('div');f.className='row';f.textContent=TX('Boş slot kalmadı.','No free slots.');f.style.color='var(--dim)';bldEl.appendChild(f);}
-  }
+  var sc=bldEl.querySelector('.bmRows'),st0=sc?sc.scrollTop:0;
+  bldEl.innerHTML=html;
+  sc=bldEl.querySelector('.bmRows');if(sc)sc.scrollTop=st0;
   updateProg();
 }
+/* clicks: tabs and action buttons. Re-rendering is frozen while the pointer is held so a click is never lost to a rebuild. */
+bldEl.addEventListener('pointerdown',function(){bmHeld=true;});
+['pointerup','pointercancel'].forEach(function(n){window.addEventListener(n,function(){setTimeout(function(){bmHeld=false;},0);},true);});
+bldEl.addEventListener('click',function(e){
+  var t=e.target.closest('[data-tab],[data-do]');if(!t||t.disabled)return;var r=selIdx;
+  if(t.hasAttribute('data-tab')){bTab=t.getAttribute('data-tab');renderBuild(true);return;}
+  var k=t.getAttribute('data-do').split(':');
+  if(k[0]==='bld')buildAt(r,k[1]);else if(k[0]==='up')upgradeAt(r,k[1]);else if(k[0]==='unit')queueUnit(r,k[1],k[2]);else if(k[0]==='cx')cancelUnit(r,k[1],+k[2]);
+});
+document.getElementById('bmClose').addEventListener('click',bmClose);
+bmEl.addEventListener('pointerdown',function(e){if(e.target===bmEl)bmClose();});
+window.addEventListener('keydown',function(e){if(e.key==='Escape'&&!bmEl.hidden&&setEl.hidden){bmClose();e.stopImmediatePropagation();}},true);

@@ -1,7 +1,7 @@
 /* i18n: language dictionary + settings. Loaded before boot. Use t('key') for any UI text. */
 var I18N={
 tr:{
-title:'Geoplanetical: 3D dünya prototipi',canvas:'Etkileşimli 3D dünya',hint:'Döndürmek için sürükle, bilgi için bir bölgeye tıkla.',close:'Kapat',
+title:'Geoplanetical: 3D dünya prototipi',canvas:'Etkileşimli 3D dünya',hint:'Döndürmek için sürükle, bilgi için bir bölgeye tıkla. Shift+sürükle: alan seç · Ctrl+tık: gruba ekle.',close:'Kapat',
 country:'Ülke',continent:'Kıta',population:'Ülke nüfusu',gdp:'Ülke GSYİH’si',csize:'Ülke boyutu',mainSide:'Ana / yan eyalet',rtype:'Eyalet türü',vp:'Zafer puanı',slot:'Bina slotu',capture:'Ele geçirme süresi',
 startWith:'Bu ülkeyle başla',startText:'Oyuna başlamak için bir ülke seç: haritada ülkeye tıkla ya da adını ara.',search:'Ülke ara…',searchLabel:'Ülke ara',
 yourCountry:'Ülken: ',change:'Değiştir',money:'Para ',material:'Malzeme ',research:'Araştırma ',manpower:'İnsan Gücü ',trade:'Ticaret ',perWeek:'/hafta',
@@ -9,10 +9,10 @@ timeSpeed:'Zaman hızı',pause:'Duraklat',lostTitle:'Oyunu kaybettin',lostText:'
 viewMode:'Görünüm modu',political:'Siyasi',politicalTip:'Siyasi harita: her ülkenin kendi rengi',satellite:'Uydu',satelliteTip:'Uydu görüntüsü',
 loading:'Gezegen oluşturuluyor…',threeFail:'Three.js yüklenemedi.',buildFail:'Gezegen oluşturulamadı: ',
 settings:'Ayarlar',language:'Dil',
-cities:'Şehirler',zoomIn:'Yakınlaştır',zoomOut:'Uzaklaştır',fitCountry:'Ülkene git',m_money:'Para',m_mat:'Malzeme',m_rp:'Araştırma Puanı',m_man:'İnsan Gücü',m_trade:'Ticaret (haftalık)'
+cities:'Şehirler',cityList:'Şehir listesi',buildQueue:'Yapım sırası',sortBy:'Sırala',sortName:'Ad',sortType:'Tür',sortFree:'Boş slot',zoomIn:'Yakınlaştır',zoomOut:'Uzaklaştır',fitCountry:'Ülkene git',m_money:'Para',m_mat:'Malzeme',m_rp:'Araştırma Puanı',m_man:'İnsan Gücü',m_trade:'Ticaret (haftalık)'
 },
 en:{
-title:'Geoplanetical: 3D world prototype',canvas:'Interactive 3D world',hint:'Drag to rotate, click a region for info.',close:'Close',
+title:'Geoplanetical: 3D world prototype',canvas:'Interactive 3D world',hint:'Drag to rotate, click a region for info. Shift+drag: select an area · Ctrl+click: add to group.',close:'Close',
 country:'Country',continent:'Continent',population:'Country population',gdp:'Country GDP',csize:'Country size',mainSide:'Main / side province',rtype:'Province type',vp:'Victory points',slot:'Building slots',capture:'Capture time',
 startWith:'Start with this country',startText:'Pick a country to start: click it on the map or search by name.',search:'Search country…',searchLabel:'Search country',
 yourCountry:'Your country: ',change:'Change',money:'Money ',material:'Materials ',research:'Research ',manpower:'Manpower ',trade:'Trade ',perWeek:'/week',
@@ -20,7 +20,7 @@ timeSpeed:'Game speed',pause:'Pause',lostTitle:'You lost the game',lostText:'You
 viewMode:'View mode',political:'Political',politicalTip:'Political map: each country in its own color',satellite:'Satellite',satelliteTip:'Satellite imagery',
 loading:'Generating planet…',threeFail:'Failed to load Three.js.',buildFail:'Failed to generate planet: ',
 settings:'Settings',language:'Language',
-cities:'Cities',zoomIn:'Zoom in',zoomOut:'Zoom out',fitCountry:'Go to your country',m_money:'Money',m_mat:'Materials',m_rp:'Research Points',m_man:'Manpower',m_trade:'Trade (weekly)'
+cities:'Cities',cityList:'City list',buildQueue:'Build queue',sortBy:'Sort by',sortName:'Name',sortType:'Type',sortFree:'Free slots',zoomIn:'Zoom in',zoomOut:'Zoom out',fitCountry:'Go to your country',m_money:'Money',m_mat:'Materials',m_rp:'Research Points',m_man:'Manpower',m_trade:'Trade (weekly)'
 }};
 var LANGS=[{id:'en',label:'English'},{id:'tr',label:'Türkçe'}];
 var LANG=(function(){try{var s=localStorage.getItem('ld_lang');if(I18N[s])return s;}catch(e){}
