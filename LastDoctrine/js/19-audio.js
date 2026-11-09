@@ -1,17 +1,15 @@
 /* ---------- AUDIO (19-audio.js) ----------
-   Fully procedural (Web Audio): no asset files. Sound effects + composed, shuffled orchestral war music.
-   - Music: 9 hand-composed pieces (themes / chord progressions / orchestration live in the TRACKS table below).
-     MENU set (3 pieces) plays on the country-select screen, GAME set (6 pieces) plays during a campaign. Each set is
-     shuffled (no immediate repeat), with a short silence between pieces; switching screens crossfades to the other set.
-     In-game the arrangement reacts to the war state: peace = pads + melody + light timpani, war = ostinato strings +
-     snare + brass, active fighting = everything at full weight. Music muffles when paused.
+   Sound effects are procedural (Web Audio). Music plays the mp3 files in /audio.
+   - Music: MENU set = "Ashes Over Nations 2" (main menu / country select). GAME set = the other 5 tracks (Ashes Over Nations 1,
+     Dominion's Siege 1+2, Last Hour of Empires 1+2), shuffled with no immediate repeat and a short silence between tracks.
+     Switching screens crossfades. Music is muffled (quieter) when the game is paused. To change tracks edit the TRACKS table.
    - SFX are hooked non-invasively by wrapping existing global functions (this file loads last).
-   - Settings: master / music / effects volume + mute (settings dialog, top-bar speaker button, key N). Saved in localStorage 'ld_audio'.
+   - Settings: master / music / effects volume + mute (settings dialog, top-bar speaker button, key N). Music player: prev / pause / next buttons in the top bar (keys , M .). Saved in localStorage 'ld_audio'.
    - Browsers block audio until the first user gesture: the context is created on the first pointer/key press.
-   Console: SFX.play('capture'), SFX.state(), SFX.music.tracks, SFX.music.next(), SFX.music.play('ironDawn'). */
+   Console: SFX.play('capture'), SFX.state(), SFX.music.tracks, SFX.music.next(), SFX.music.play('dominionsSiege1'). */
 (function(){
 var AC=window.AudioContext||window.webkitAudioContext;
-var S={master:.8,music:.55,sfx:.9,mute:false};
+var S={master:.8,music:.55,sfx:.9,mute:false,mpause:false};
 try{var sv=JSON.parse(localStorage.getItem('ld_audio')||'null');if(sv)for(var k in S)if(typeof sv[k]===typeof S[k])S[k]=sv[k];}catch(e){}
 function save(){try{localStorage.setItem('ld_audio',JSON.stringify(S));}catch(e){}}
 
@@ -25,6 +23,7 @@ function applyVol(){
   master.gain.setTargetAtTime(S.mute?0:S.master,t,.05);
   musicBus.gain.setTargetAtTime(S.music*MTRIM,t,.08);
   sfxBus.gain.setTargetAtTime(S.sfx,t,.05);
+  try{vtick();}catch(e){}
 }
 function init(){
   if(ctx||!AC)return;
@@ -133,193 +132,30 @@ function play(name,v){
   try{FX[name](v);}catch(e){}
 }
 
-/* ---------- music ---------- */
-var LOOK=.6,nextT=0,gapEnd=0,cur=null,tens=0,forceTens=null,lastId={menu:'',game:''},BAG={menu:[],game:[]};
-function tension(){
-  try{
-    if(phase!=='play'||me<0)return 0;
-    var fr=friendly(),fight=false,war=false;
-    for(var k in WAR)if(WAR[k]){war=true;break;}
-    if(war)for(var i=0;i<UNITS_ON.length&&!fight;i++){var m=UNITS_ON[i];if((m._fight||m._hit)&&fr.indexOf(m.own)>=0)fight=true;}
-    return fight?1:war?.4:0;
-  }catch(e){return 0;}
-}
-
-/* --- note helpers --- */
-var PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
-function nn(s){var m=/^([A-G])([#b]?)(-?\d)$/.exec(s);return 12*(+m[3]+1)+PC[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0);}
-function bassMidi(r){return 31+(((r-31)%12)+12)%12;}                 /* root pitch class -> G1..F#2 */
-var CT={m:[0,3,7],M:[0,4,7]};
-function voicing(r,ty){var o=CT[ty].map(function(iv){return 60+((r+iv)%12);});o.sort(function(a,b){return a-b;});o.push(o[0]-12);return o;}
-
-/* --- instrument voices (sustained): one filtered oscillator stack per note --- */
-/* o: f,t, a(ttack) d(hold) r(elease) v, osc:[[type,detCents,freqMult,gain]], lp0->lp (filter sweep over fa), form:[f1,f2] (vowel), vib:1|2, rev */
-function nt(T,o){
-  var t=o.t,a=o.a||.01,d=o.d>0?o.d:.02,r=o.r||.2,end=t+a+d+r;
-  var g=ctx.createGain(),gp=g.gain;gp.setValueAtTime(.0001,t);gp.linearRampToValueAtTime(o.v,t+a);gp.setValueAtTime(o.v,t+a+d);gp.exponentialRampToValueAtTime(.0001,end);
-  var inp=ctx.createGain();
-  (o.osc||[['sawtooth',0]]).forEach(function(s){
-    var os=ctx.createOscillator();os.type=s[0];os.frequency.value=o.f*(s[2]||1);os.detune.value=s[1]||0;
-    if(o.vib)(o.vib===2?vibG2:vibG).connect(os.detune);
-    if(s[3]&&s[3]!==1){var og=ctx.createGain();og.gain.value=s[3];os.connect(og);og.connect(inp);}else os.connect(inp);
-    os.start(t);os.stop(end+.05);
-  });
-  if(o.form){for(var i=0;i<2;i++){var b=ctx.createBiquadFilter();b.type='bandpass';b.frequency.value=o.form[i];b.Q.value=o.fq||4.5;inp.connect(b);b.connect(g);}}
-  else if(o.lp){var fl=ctx.createBiquadFilter();fl.type='lowpass';fl.Q.value=o.q||.5;fl.frequency.setValueAtTime(o.lp0||o.lp,t);
-    if(o.lp0)fl.frequency.linearRampToValueAtTime(o.lp,t+(o.fa||.15));inp.connect(fl);fl.connect(g);}
-  else inp.connect(g);
-  g.connect(T.bus);
-  if(o.rev){var rs=ctx.createGain();rs.gain.value=o.rev;g.connect(rs);rs.connect(T.rev);}
-}
-var SAW='sawtooth';
-var LV={   /* lead voices: (track bus, midi, start, duration, relative volume) */
-  horn:function(T,m,t,d,v){nt(T,{f:hz(m),t:t,a:.09,d:d-.09,r:.35,v:v*.085,osc:[[SAW,-5],[SAW,6],['square',0,.5,.5]],lp0:450,lp:1700,fa:.22,vib:1,rev:.55});},
-  brass:function(T,m,t,d,v){nt(T,{f:hz(m),t:t,a:.045,d:d-.045,r:.22,v:v*.085,osc:[[SAW,-8],[SAW,9],[SAW,0,2,.35]],lp0:700,lp:3400,fa:.12,q:1.1,rev:.45});},
-  strings:function(T,m,t,d,v){nt(T,{f:hz(m),t:t,a:.14,d:d-.1,r:.45,v:v*.05,osc:[[SAW,-11],[SAW,0],[SAW,11]],lp:2600,vib:1,rev:.65});},
-  cello:function(T,m,t,d,v){nt(T,{f:hz(m),t:t,a:.16,d:d-.1,r:.4,v:v*.11,osc:[[SAW,-4],[SAW,5],['triangle',0,.5,.8]],lp0:600,lp:1500,fa:.35,vib:2,rev:.55});},
-  choir:function(T,m,t,d,v){nt(T,{f:hz(m),t:t,a:.38,d:Math.max(.05,d-.3),r:.8,v:v*.38,osc:[[SAW,-13],[SAW,0],[SAW,12]],form:(m%2?[470,820]:[760,1180]),fq:5,vib:1,rev:.9});},
-  pluck:function(T,m,t,d,v){nt(T,{f:hz(m),t:t,a:.004,d:.01,r:Math.max(1.4,d+.9),v:v*.12,osc:[['triangle',0],['sine',3,2,.4],['sine',0,.5,.3]],rev:.95});}
-};
-function strPad(T,m,t,d,v,a){nt(T,{f:hz(m),t:t,a:a,d:d,r:1.3,v:v*.032,osc:[[SAW,-9],[SAW,8],['triangle',0]],lp:1250,vib:1,rev:.6});}
-function choirPad(T,m,t,d,v){nt(T,{f:hz(m),t:t,a:1.1,d:d,r:1.5,v:v*.3,osc:[[SAW,-12],[SAW,0],[SAW,12]],form:(m%2?[470,820]:[760,1180]),fq:5,vib:1,rev:.95});}
-function bassN(T,m,t,d,v){nt(T,{f:hz(m),t:t,a:.06,d:d,r:.6,v:v*.17,osc:[['sine',0],[SAW,0,1,.35]],lp:300,rev:.15});}
-function ostN(T,m,t,v,len){nt(T,{f:hz(m),t:t,a:.008,d:len,r:.09,v:v*.075,osc:[[SAW,-6],[SAW,6]],lp0:350,lp:1100,fa:.05,rev:.2});}
-
-/* --- percussion (T carries the track bus / music reverb) --- */
-function P(T,o){o.bus=T.bus;o.revBus=T.rev;return o;}
-var DR={
-  taiko:function(T,t,v){tone(P(T,{f:105,f2:38,t:t,d:.6,v:v*.55,rev:.35}));tone(P(T,{f:190,f2:80,t:t,d:.16,v:v*.18,type:'triangle'}));noise(P(T,{t:t,d:.1,f:600,f2:120,v:v*.2}));},
-  timp:function(T,t,v,f){tone(P(T,{f:f*1.3,f2:f,t:t,a:.004,d:1.1,v:v*.5,rev:.5}));noise(P(T,{t:t,d:.07,f:320,f2:90,v:v*.2,rev:.3}));},
-  snare:function(T,t,v){noise(P(T,{t:t,d:.12,f:2100,type:'bandpass',q:.8,v:v*.2,rev:.15}));noise(P(T,{t:t,d:.05,f:6500,type:'highpass',v:v*.07}));tone(P(T,{f:210,f2:150,t:t,d:.07,v:v*.1,type:'triangle'}));},
-  tick:function(T,t,v){noise(P(T,{t:t,d:.022,f:7000,type:'highpass',v:v*.06}));tone(P(T,{f:2400,t:t,d:.018,v:v*.025}));},
-  swell:function(T,t,dur,v){noise(P(T,{t:t,a:dur,d:.7,f:3500,type:'highpass',q:.6,v:v*.07,rev:.5}));},
-  crash:function(T,t,v){noise(P(T,{t:t,a:.006,d:2.4,f:3000,type:'highpass',q:.5,v:v*.11,rev:.5}));},
-  boom:function(T,t,v){tone(P(T,{f:54,f2:30,t:t,a:.02,d:2.8,v:v*.38,rev:.6}));}
-};
-/* drum patterns: one char per 16th step, digit = velocity 1-9, '.' = rest. e2: kick only on even bars. */
-var PAT={
-  march:{k:'9.......7.......',s:'.1.1.4.1.1.1.4.2',t:'',kv:'taiko'},
-  drive:{k:'9.5.9.5.9.5.9.5.',s:'....5.......5...',t:'.3.3.3.3.3.3.3.3',kv:'taiko'},
-  heart:{k:'8.......4.......',s:'',t:'',kv:'timp'},
-  waltz:{k:'9...........',s:'....3...3...',t:'',kv:'timp'},
-  sparse:{k:'7...............',s:'',t:'....2.......2...',kv:'timp',e2:1},
-  epic:{k:'9.......9.5.....',s:'....4.......4...',t:'',kv:'taiko'},
-  swell:{k:'8...............',s:'',t:'',kv:'timp',e2:1},
-  radar:{k:'',s:'',t:'..2...2...2...2.',kv:'timp'},
-  dirge:{k:'6...............',s:'',t:'',kv:'timp',e2:1}
-};
-var OST={pulse:'r.r.r.r.r.r.r.f.',gallop:'r.rrr.rrr.rrr.rr',waltz:'r...f...f...',drone:'r...............'};
-
-/* --- the compositions ---
-   prog: 8 chords (one bar each) [root midi, 'm'|'M']; tA/tB: 8-bar themes, bars split by '|', tokens 'step:note:lengthIn16ths'.
-   form: i=intro A=theme A B=theme B(full band) C=break(theme A, strings/choir) o=outro; every section is 8 bars.
-   a/b/c: lead voices [name, octave shift, volume]; 'ost' arrives with war (intensity), 'bs' is the brass-layer shift. */
+/* ---------- music (audio files in /audio) ---------- */
+var LOOK=.6,gapEnd=0,cur=null,tens=0,forceTens=null,lastId={menu:'',game:''},BAG={menu:[],game:[]};
 var TRACKS=[
- /* ===== MENU ===== */
- {id:'lastDoctrine',name:'The Last Doctrine',set:'menu',bpm:66,spb:16,form:'iABACBo',I:.6,drums:'swell',ost:'drone',choirB:1,
-  prog:[[35,'m'],[31,'M'],[38,'M'],[33,'M'],[35,'m'],[31,'M'],[40,'m'],[42,'M']],
-  tA:'0:F#4:12 12:D4:4|0:B4:8 8:D5:8|0:A4:12 12:F#4:4|0:E4:8 8:A4:8|0:F#4:8 8:B4:8|0:G4:8 8:D5:8|0:G4:8 8:B4:8|0:C#5:12 12:A#4:4',
-  tB:'0:B4:16|0:D5:8 8:B4:8|0:F#5:8 8:D5:8|0:E5:8 8:C#5:8|0:D5:8 8:F#5:8|0:G5:8 8:D5:8|0:B4:8 8:E5:8|0:F#5:8 8:A#4:8',
-  a:[['horn',0,1]],b:[['choir',0,1],['horn',-12,.7]],c:[['strings',12,.9]]},
- {id:'warRoom',name:'War Room',set:'menu',bpm:76,spb:16,form:'iABACo',I:.5,drums:'radar',ost:'drone',
-  prog:[[38,'m'],[39,'M'],[38,'m'],[34,'M'],[38,'m'],[39,'M'],[31,'m'],[33,'M']],
-  tA:'0:A4:2 6:D5:2 10:F5:2 14:D5:2|0:G5:2 6:Bb4:2 10:Eb5:2 14:G5:2|0:A4:2 6:D5:2 10:F5:2 14:A5:2|0:F5:2 6:D5:2 10:Bb4:2 14:D5:2|0:A4:2 6:D5:2 10:F5:2 14:D5:2|0:G5:2 6:Bb5:2 10:Eb5:2 14:G5:2|0:G4:2 6:Bb4:2 10:D5:2 14:G5:2|0:E5:2 6:C#5:2 10:A4:2 14:E5:2',
-  tB:'0:D5:12 12:C5:4|0:Bb4:16|0:A4:8 8:D5:8|0:D5:16|0:F5:12 12:E5:4|0:G5:16|0:D5:8 8:Bb4:8|0:C#5:16',
-  a:[['pluck',0,1]],b:[['strings',0,1],['pluck',12,.6]],c:[['cello',0,1]]},
- {id:'fallenColours',name:'Fallen Colours',set:'menu',bpm:60,spb:16,form:'iABCo',I:.5,drums:'dirge',ost:'drone',choirB:1,
-  prog:[[41,'m'],[37,'M'],[32,'M'],[39,'M'],[41,'m'],[37,'M'],[34,'m'],[36,'M']],
-  tA:'0:C4:12 12:Db4:4|0:Db4:8 8:F4:8|0:C4:8 8:Eb4:8|0:Bb3:12 12:G3:4|0:C4:8 8:F4:8|0:Db4:8 8:Ab4:8|0:F4:8 8:Db4:8|0:E4:8 8:G4:8',
-  tB:'0:F4:8 8:Ab4:8|0:Ab4:12 12:F4:4|0:Eb5:12 12:C5:4|0:Bb4:8 8:G4:8|0:C5:8 8:F5:8|0:F5:12 12:Ab4:4|0:Db5:8 8:F5:8|0:G5:8 8:E5:8',
-  a:[['cello',0,1]],b:[['choir',0,1]],c:[['strings',12,.9]]},
- /* ===== IN-GAME ===== */
- {id:'ironDawn',name:'Iron Dawn',set:'game',bpm:92,spb:16,form:'iABCABo',drums:'march',ost:'pulse',fill:1,
-  prog:[[38,'m'],[38,'m'],[34,'M'],[34,'M'],[41,'M'],[36,'M'],[43,'m'],[33,'M']],
-  tA:'0:D4:6 6:F4:2 8:A4:6 14:G4:2|0:A4:8 8:F4:4 12:D4:4|0:Bb4:6 6:A4:2 8:F4:6 14:D4:2|0:F4:8 8:G4:4 12:A4:4|0:C5:6 6:A4:2 8:F4:6 14:A4:2|0:G4:8 8:E4:4 12:G4:4|0:Bb4:6 6:A4:2 8:G4:4 12:D4:4|0:C#5:8 8:E5:4 12:A4:4',
-  tB:'0:D5:8 8:A4:4 12:D5:4|0:F5:8 8:E5:4 12:D5:4|0:D5:6 6:F5:2 8:E5:4 12:D5:4|0:D5:8 8:C5:4 12:Bb4:4|0:A4:6 6:C5:2 8:F5:8|0:E5:6 6:D5:2 8:C5:8|0:Bb4:4 4:D5:4 8:G5:8|0:F5:4 4:E5:4 8:C#5:4 12:E5:4',
-  a:[['horn',0,1]],b:[['brass',0,1],['horn',-12,.6]],c:[['strings',12,.9]]},
- {id:'steelAdvance',name:'Steel Advance',set:'game',bpm:118,spb:16,form:'iABCAB',drums:'drive',ost:'gallop',fill:1,
-  prog:[[40,'m'],[40,'m'],[36,'M'],[38,'M'],[40,'m'],[40,'m'],[36,'M'],[35,'M']],
-  tA:'0:B4:4 4:B4:2 6:E5:2 8:G5:8|0:F#5:4 4:E5:4 8:B4:8|0:G4:4 4:C5:2 6:E5:2 8:G5:8|0:F#5:4 4:D5:4 8:A4:8|0:B4:4 4:B4:2 6:E5:2 8:G5:8|0:A5:4 4:G5:4 8:E5:8|0:E5:4 4:G5:2 6:C6:2 8:B5:8|0:D#5:4 4:F#5:4 8:B5:8',
-  tB:'0:E5:2 2:E5:2 4:G5:4 8:B5:4 12:A5:4|0:G5:2 2:F#5:2 4:E5:4 8:F#5:8|0:E5:2 2:E5:2 4:G5:4 8:C6:4 12:B5:4|0:A5:2 2:F#5:2 4:D5:4 8:F#5:4 12:A5:4|0:G5:4 4:B5:4 8:E6:8|0:D6:4 4:B5:4 8:G5:8|0:C6:4 4:B5:4 8:G5:4 12:E5:4|0:D#5:4 4:F#5:4 8:B5:8',
-  a:[['strings',0,1],['horn',-12,.5]],b:[['brass',-12,1],['strings',0,.8]],c:[['choir',0,1]]},
- {id:'ashesFront',name:'Ashes of the Front',set:'game',bpm:64,spb:16,form:'iABCo',drums:'heart',ost:'drone',choirB:1,
-  prog:[[33,'m'],[41,'M'],[36,'M'],[31,'M'],[33,'m'],[41,'M'],[38,'m'],[40,'M']],
-  tA:'0:E4:12 12:D4:4|0:C4:8 8:A3:8|0:E4:8 8:G4:8|0:D4:12 12:B3:4|0:C4:8 8:E4:6 14:D4:2|0:A3:8 8:C4:8|0:D4:8 8:F4:8|0:E4:8 8:G#4:8',
-  tB:'0:A4:12 12:G4:4|0:A4:8 8:C5:8|0:G4:8 8:E4:4 12:G4:4|0:B4:12 12:A4:4|0:C5:8 8:E5:8|0:C5:12 12:A4:4|0:D5:8 8:F5:8|0:E5:8 8:B4:8',
-  a:[['cello',0,1]],b:[['choir',0,1],['horn',-12,.6]],c:[['strings',12,.9]]},
- {id:'siegeHymn',name:'Siege Hymn',set:'game',bpm:72,spb:12,form:'iABCAo',drums:'waltz',ost:'waltz',
-  prog:[[36,'m'],[36,'m'],[32,'M'],[32,'M'],[41,'m'],[31,'M'],[36,'m'],[31,'M']],
-  tA:'0:C4:8 8:Eb4:4|0:G4:8 8:F4:4|0:Eb4:8 8:Ab4:4|0:G4:4 4:Eb4:4 8:C4:4|0:F4:8 8:Ab4:4|0:G4:8 8:B4:4|0:C5:8 8:G4:4|0:D5:6 6:B4:6',
-  tB:'0:G4:12|0:C5:8 8:Bb4:4|0:C5:8 8:Eb5:4|0:Eb5:12|0:C5:8 8:Ab4:4|0:D5:8 8:B4:4|0:Eb5:6 6:D5:2 8:C5:4|0:D5:12',
-  a:[['horn',0,1]],b:[['choir',0,1],['brass',-12,.7]],c:[['strings',12,.9]]},
- {id:'nightWatch',name:'Night Watch',set:'game',bpm:56,spb:16,form:'iABCo',drums:'sparse',ost:'drone',
-  prog:[[42,'m'],[31,'M'],[42,'m'],[40,'M'],[42,'m'],[31,'M'],[33,'M'],[37,'M']],
-  tA:'0:C#5:2 8:F#5:6|0:G5:2 8:D5:6|0:C#5:2 8:A4:6|0:B4:2 8:E5:6|0:F#5:2 8:C#5:6|0:D5:2 8:G5:6|0:E5:2 8:A5:6|0:G#5:2 8:E5:6',
-  tB:'0:C#5:16|0:D5:16|0:C#5:8 8:A4:8|0:B4:16|0:A5:16|0:G5:8 8:D5:8|0:E5:8 8:C#6:8|0:G#5:16',
-  a:[['pluck',0,1]],b:[['strings',0,1],['pluck',12,.5]],c:[['cello',0,1]]},
- {id:'bannerFallen',name:'Banner of the Fallen',set:'game',bpm:100,spb:16,form:'iABCABo',drums:'epic',ost:'pulse',fill:1,choirB:1,
-  prog:[[31,'m'],[39,'M'],[34,'M'],[41,'M'],[31,'m'],[39,'M'],[36,'m'],[38,'M']],
-  tA:'0:G4:4 4:D5:4 8:G5:8|0:G5:4 4:F5:2 6:Eb5:2 8:Bb4:8|0:Bb4:4 4:D5:4 8:F5:8|0:F5:4 4:E5:2 6:D5:2 8:C5:8|0:G4:4 4:D5:4 8:G5:8|0:Bb5:4 4:G5:4 8:Eb5:8|0:C5:4 4:Eb5:4 8:G5:4 12:C6:4|0:A5:4 4:F#5:4 8:D5:8',
-  tB:'0:D5:8 8:G5:8|0:G5:8 8:Bb5:8|0:F5:8 8:D5:8|0:A5:8 8:F5:4 12:C5:4|0:D5:8 8:G5:8|0:Eb5:6 6:G5:2 8:Bb5:8|0:C6:8 8:Eb6:8|0:D6:4 4:C6:4 8:A5:8',
-  a:[['brass',0,1]],b:[['choir',0,1],['brass',-12,.9]],c:[['strings',12,.9]]}
+  {id:'ashesOverNations2',name:'Ashes Over Nations 2',set:'menu',src:'audio/ashes-over-nations-2.mp3'},
+  {id:'ashesOverNations1',name:'Ashes Over Nations 1',set:'game',src:'audio/ashes-over-nations-1.mp3'},
+  {id:'dominionsSiege1',name:"Dominion's Siege 1",set:'game',src:'audio/dominions-siege-1.mp3'},
+  {id:'dominionsSiege2',name:"Dominion's Siege 2",set:'game',src:'audio/dominions-siege-2.mp3'},
+  {id:'lastHourOfEmpires1',name:'Last Hour of Empires 1',set:'game',src:'audio/last-hour-of-empires-1.mp3'},
+  {id:'lastHourOfEmpires2',name:'Last Hour of Empires 2',set:'game',src:'audio/last-hour-of-empires-2.mp3'}
 ];
-/* compile: step length, themes -> lookup by step-in-section */
-TRACKS.forEach(function(tr){
-  tr.sd=60/tr.bpm/4;tr.total=tr.form.length*8*tr.spb;
-  function parse(str){var map={};str.split('|').forEach(function(bar,bi){bar.split(' ').forEach(function(tk){var p=tk.split(':');(map[bi*tr.spb+(+p[0])]=map[bi*tr.spb+(+p[0])]||[]).push([nn(p[1]),+p[2]]);});});return map;}
-  tr.MA=parse(tr.tA);tr.MB=parse(tr.tB);tr.pat=PAT[tr.drums];tr.ostp=OST[tr.ost];
-});
-
-function trackNow(c,t){
-  var tr=c.tr,n=c.n,spb=tr.spb,sd=tr.sd,bar=Math.floor(n/spb),pos=n%spb,sec=tr.form.charAt(Math.floor(bar/8)),bi=bar%8,ch=tr.prog[bi],T=c.T,I=c.I,bl=spb*sd,sIn=bi*spb+pos;
-  var root=ch[0],bm=bassMidi(root),war=I>=.5,last=(Math.floor(bar/8)===tr.form.length-1);
-  /* harmony: strings pad + bass on each bar */
-  if(pos===0){
-    var pv=sec==='i'||sec==='o'?.8:1;
-    voicing(root,ch[1]).forEach(function(m){strPad(T,m,t,bl*.8,pv,Math.min(1.7,bl*.4));});
-    bassN(T,bm,t,bl*.75,sec==='i'?.7:1);
-    if(sec==='C'||(tr.choirB&&sec==='B')||(tr.id==='lastDoctrine'&&sec==='A'&&bi>=4))voicing(root,ch[1]).slice(0,3).forEach(function(m){choirPad(T,m,t,bl*.8,sec==='C'?.9:.7);});
-    if(sec==='i'&&bi%4===0)DR.boom(T,t,.8);
-    if((sec==='A'||sec==='B')&&bi===0)DR.crash(T,t,sec==='B'?1:.6);
-    if(sec==='o'&&bi===0)DR.boom(T,t,.8);
-  }
-  /* percussion */
-  var pt=tr.pat,vs=.45+.55*I;
-  if(pt&&sec!=='o'&&sec!=='i'){
-    var ch1=function(str){var c=str.charAt(pos%str.length);return c==='.'||!c?0:(+c)/9;};
-    var e2ok=!pt.e2||bi%2===0,kv=pt.k?ch1(pt.k):0;
-    if(kv&&e2ok&&pos<pt.k.length){if(pt.kv==='timp')DR.timp(T,t,kv*vs,hz(bm+12));else DR.taiko(T,t,kv*vs);}
-    if(sec!=='C'){
-      var sv=pt.s?ch1(pt.s):0;if(sv&&(war||sec==='B'))DR.snare(T,t,sv*vs);
-      var tv=pt.t?ch1(pt.t):0;if(tv)DR.tick(T,t,tv*vs);
-    }
-  }
-  if(sec==='i'&&pt&&pt.t&&bi>=4){var tv2=pt.t.charAt(pos%pt.t.length);if(tv2!=='.')DR.tick(T,t,(+tv2)/9*.6);}   /* intro: ticks only, builds the tension */
-  /* build-up fill before sections change */
-  if(tr.fill&&bi===7&&(sec==='A'||sec==='B')){
-    if(pos===0)DR.swell(T,t,bl*.95,vs);
-    if(pos>=spb-4){var fv=(.35+(pos-(spb-4))*.2)*vs;DR.snare(T,t,fv);if(pos===spb-1)DR.taiko(T,t,.8*vs);}
-  }
-  /* ostinato (strings) — joins when at war / fighting */
-  if(tr.ostp&&(sec==='A'||sec==='B')&&war&&tr.ost!=='drone'){
-    var oc=tr.ostp.charAt(pos%tr.ostp.length);
-    if(oc!=='.'){var om=bm+12+(oc==='f'?7:oc==='o'?12:0);ostN(T,om,t,(.5+.5*I)*(pos%4===0?1:.7),sd*1.2);}
-  }
-  /* melody */
-  var mp=null,vv=null,sh=0;
-  if(sec==='A'){mp=tr.MA;vv=tr.a;}else if(sec==='B'){mp=tr.MB;vv=tr.b;}else if(sec==='C'){mp=tr.MA;vv=tr.c;}
-  if(mp&&mp[sIn]){
-    var evs=mp[sIn];
-    evs.forEach(function(ev){
-      vv.forEach(function(L,i){
-        if(i>0&&sec==='B'&&!war&&tr.set==='game')return;      /* layered doubling joins with the war state */
-        LV[L[0]](T,ev[0]+L[1],t,Math.max(.12,ev[1]*sd*.96),L[2]*(.7+.3*I));
-      });
-    });
+var MUFFLE=.3,mufMul=1,LIVE=[];
+function baseVol(){return S.mute?0:Math.min(1,S.master*S.music);}
+/* per-track fade multiplier f -> tgt; volume = baseVol * muffle * f */
+function vtick(){
+  var dt=.05,bv=baseVol()*mufMul;
+  for(var i=LIVE.length-1;i>=0;i--){
+    var c=LIVE[i];
+    if(c.f<c.tgt)c.f=Math.min(c.tgt,c.f+dt/(c.rate||1));else if(c.f>c.tgt)c.f=Math.max(c.tgt,c.f-dt/(c.rate||1));
+    try{c.el.volume=Math.max(0,Math.min(1,bv*c.f));}catch(e){}
+    if(c.dead&&c.f<=0){try{c.el.pause();c.el.removeAttribute('src');c.el.load();}catch(e){}LIVE.splice(i,1);}
   }
 }
-
-function startTrack(want,t0){
+setInterval(vtick,50);
+function startTrack(want){
   var b=BAG[want];
   if(!b.length){
     b=TRACKS.filter(function(x){return x.set===want;});
@@ -327,42 +163,54 @@ function startTrack(want,t0){
     if(b.length>1&&b[b.length-1].id===lastId[want]){var y=b[0];b[0]=b[b.length-1];b[b.length-1]=y;}   /* never repeat the previous piece */
     BAG[want]=b;
   }
-  return beginTrack(b.pop(),t0);
+  return beginTrack(b.pop());
 }
-function beginTrack(tr,t0){
-  var bus=ctx.createGain(),rev=ctx.createGain();bus.gain.setValueAtTime(.0001,t0);bus.gain.linearRampToValueAtTime(1,t0+2.2);
-  bus.connect(musicFlt);rev.connect(mRevIn);rev.gain.value=1;
+var HIST=[],noHist=false,mPaused=!!S.mpause,saved=null;
+function beginTrack(tr,seek){
+  var el=new Audio();el.preload='auto';el.src=tr.src;el.volume=0;
+  var c={tr:tr,el:el,f:0,tgt:1,rate:2.2,dead:false};
   lastId[tr.set]=tr.id;
-  cur={tr:tr,n:0,T:{bus:bus,rev:rev},I:.5};nextT=t0;return cur;
+  if(!noHist&&HIST[HIST.length-1]!==tr)HIST.push(tr);if(HIST.length>30)HIST.shift();
+  el.onended=function(){
+    if(cur!==c)return;
+    cur=null;c.dead=true;c.tgt=0;c.f=0;
+    gapEnd=ctx.currentTime+(tr.set==='menu'?1.5+Math.random()*2:3+Math.random()*5);
+  };
+  el.onerror=function(){if(cur!==c)return;cur=null;c.dead=true;c.tgt=0;c.f=0;gapEnd=ctx.currentTime+5;};
+  if(seek){try{el.currentTime=seek;}catch(e){}}
+  LIVE.push(c);cur=c;
+  if(!mPaused){var p=el.play();if(p&&p.catch)p.catch(function(){if(cur===c){cur=null;c.dead=true;c.f=0;gapEnd=ctx.currentTime+2;}});}
+  return c;
 }
-function fadeOut(c,secs){
-  var t=ctx.currentTime,g=c.T.bus.gain;try{g.cancelScheduledValues(t);g.setValueAtTime(Math.max(.0001,g.value||1),t);g.linearRampToValueAtTime(.0001,t+secs);}catch(e){}
-  setTimeout(function(){try{c.T.bus.disconnect();c.T.rev.disconnect();}catch(e){}},(secs+1)*1000);
-}
+function fadeOut(c,secs){c.tgt=0;c.rate=secs||1;c.dead=true;}
 function sched(){
-  if(!ready||ctx.state!=='running')return;
+  if(!ready||mPaused)return;
   var t0=ctx.currentTime;
-  tens+=((forceTens!=null?forceTens:tension())-tens)*.1;
+  if(document.hidden){LIVE.forEach(function(c){try{c.el.pause();}catch(e){}});return;}
+  else if(cur&&cur.el.paused&&!cur.el.ended&&!cur.dead){try{var p=cur.el.play();if(p&&p.catch)p.catch(function(){});}catch(e){}}
   var muffled=false;try{muffled=phase==='play'&&(tPaused||!tOn);}catch(e){}
-  musicFlt.frequency.setTargetAtTime(muffled?500:16000,t0,.25);
+  mufMul+=((muffled?MUFFLE:1)-mufMul)*.2;
   var want='menu';try{if(phase==='play')want='game';}catch(e){}
   if(cur&&cur.tr.set!==want){fadeOut(cur,1.6);cur=null;gapEnd=t0+1.0;}            /* screen changed: crossfade to the other set */
-  if(!cur){if(t0+LOOK<gapEnd)return;startTrack(want,Math.max(gapEnd,t0+.1));}
-  if(nextT<t0-1)nextT=t0+.05;
-  cur.I=cur.tr.I!=null?cur.tr.I:.35+.65*tens;
-  while(cur&&nextT<t0+LOOK){
-    var tr=cur.tr;
-    trackNow(cur,nextT);cur.n++;nextT+=tr.sd;
-    if(cur.n===tr.total-2*tr.spb){var g=cur.T.bus.gain;try{g.setValueAtTime(1,nextT);g.linearRampToValueAtTime(.0001,nextT+2*tr.spb*tr.sd);}catch(e){}}
-    if(cur.n>=tr.total){var c0=cur;cur=null;gapEnd=nextT+(tr.set==='menu'?1.5+Math.random()*2:3+Math.random()*5);setTimeout(function(){try{c0.T.bus.disconnect();c0.T.rev.disconnect();}catch(e){}},9000);}
-  }
+  if(!cur){if(t0<gapEnd)return;startTrack(want);}
 }
 var MUSIC={
   tracks:TRACKS.map(function(t){return t.id;}),
   now:function(){return cur?cur.tr.name:null;},
-  next:function(){if(!ready)return;if(cur){fadeOut(cur,1.2);cur=null;}gapEnd=ctx.currentTime+.8;},
+  next:function(){if(!ready)return;mPaused=false;S.mpause=false;saved=null;if(cur){fadeOut(cur,1.2);cur=null;}gapEnd=ctx.currentTime+.3;},
+  prev:function(){if(!ready)return;mPaused=false;S.mpause=false;saved=null;
+    var tr=null;
+    if(HIST.length>1){HIST.pop();tr=HIST[HIST.length-1];}else tr=cur?cur.tr:HIST[0];
+    if(!tr)return;if(cur){fadeOut(cur,1.0);cur=null;}
+    noHist=true;beginTrack(tr);noHist=false;},
+  pause:function(){if(!ready||mPaused)return;mPaused=true;S.mpause=true;
+    if(cur){saved={tr:cur.tr};try{cur.el.pause();}catch(e){}}},
+  resume:function(){if(!mPaused)return;mPaused=false;S.mpause=false;saved=null;
+    if(cur){try{var p=cur.el.play();if(p&&p.catch)p.catch(function(){});}catch(e){}}},
+  toggle:function(){if(mPaused)MUSIC.resume();else MUSIC.pause();},
+  paused:function(){return mPaused;},
   play:function(id){if(!ready)return false;var tr=TRACKS.filter(function(t){return t.id===id;})[0];if(!tr)return false;
-    if(cur){fadeOut(cur,1.2);cur=null;}beginTrack(tr,ctx.currentTime+.8);return true;},
+    mPaused=false;S.mpause=false;saved=null;if(cur){fadeOut(cur,1.2);cur=null;}beginTrack(tr);return true;},
   tension:function(v){forceTens=v;},
   _look:function(s){LOOK=s;},_tick:function(){sched();},_defs:TRACKS
 };
@@ -405,6 +253,38 @@ window.addEventListener('keydown',function(e){
   document.getElementById('sndMute').onclick=function(){init();resume();setMute(!S.mute);};
 })();
 drawMute();
+
+/* ---------- music player (prev / pause / next) ---------- */
+I.en.mPrev='Previous track';I.tr.mPrev='Önceki parça';I.en.mNext='Next track';I.tr.mNext='Sonraki parça';
+I.en.mPause='Pause music';I.tr.mPause='Müziği duraklat';I.en.mPlay='Play music';I.tr.mPlay='Müziği başlat';
+var mp=document.createElement('div');mp.id='musicPlayer';mp.setAttribute('role','group');
+var IC={
+  prev:'<path d="M6 5v14M19 5L9 12l10 7z" fill="currentColor"/>',
+  next:'<path d="M18 5v14M5 5l10 7-10 7z" fill="currentColor"/>',
+  pause:'<path d="M8 5v14M16 5v14"/>',
+  play:'<path d="M7 4l13 8-13 8z" fill="currentColor"/>'
+};
+function ib(id,k,lbl){return '<button type="button" id="'+id+'" data-i18n-aria="'+lbl+'" data-i18n-title="'+lbl+'" aria-label="'+lbl+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[k]+'</svg></button>';}
+mp.innerHTML=ib('mPrevB','prev','mPrev')+ib('mPlayB','pause','mPause')+ib('mNextB','next','mNext')+'<span id="mTitle" aria-live="off"></span>';
+document.body.appendChild(mp);
+var mPlayB=mp.querySelector('#mPlayB'),mTitle=mp.querySelector('#mTitle');
+function drawMp(){
+  var p=MUSIC.paused(),k=p?'play':'pause',l=p?'mPlay':'mPause',L=(I[document.documentElement.lang]||I.en)[l]||I.en[l];
+  mPlayB.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[k]+'</svg>';
+  mPlayB.setAttribute('data-i18n-aria',l);mPlayB.setAttribute('data-i18n-title',l);mPlayB.setAttribute('aria-label',L);mPlayB.title=L;
+  mPlayB.setAttribute('aria-pressed',p);
+  var n=MUSIC.now();mTitle.textContent=p?(saved?saved.tr.name:''):(n||'');mTitle.title=mTitle.textContent;
+}
+function mact(fn){return function(){init();resume();fn();save();drawMp();};}
+mp.querySelector('#mPrevB').onclick=mact(function(){MUSIC.prev();});
+mp.querySelector('#mNextB').onclick=mact(function(){MUSIC.next();});
+mPlayB.onclick=mact(function(){MUSIC.toggle();});
+window.addEventListener('keydown',function(e){
+  if(e.ctrlKey||e.metaKey||e.altKey)return;var tg=e.target&&e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA')return;
+  if(e.key==='.'||e.key===','||e.key==='m'||e.key==='M'){init();resume();
+    if(e.key==='.')MUSIC.next();else if(e.key===',')MUSIC.prev();else MUSIC.toggle();save();drawMp();}
+});
+setInterval(drawMp,600);drawMp();
 
 /* ---------- game hooks (wrap existing globals) ---------- */
 function mine(m){try{return m&&(friendly().indexOf(m.own)>=0||m.shown);}catch(e){return false;}}

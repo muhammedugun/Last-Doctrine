@@ -16,4 +16,8 @@ def inline(m):
 html=re.sub(r'<script src="([^"]+)"></script>',inline,html)
 os.makedirs(os.path.dirname(out),exist_ok=True)
 open(out,'w',encoding='utf-8').write(html)
+import shutil
+ad=os.path.join(root,'audio')
+if os.path.isdir(ad):
+    dst=os.path.join(os.path.dirname(out),'audio');shutil.rmtree(dst,ignore_errors=True);shutil.copytree(ad,dst);print('copied audio/ next to',out,'(keep it beside the html)')
 print('wrote',out,round(len(html.encode())/1e6,2),'MB')

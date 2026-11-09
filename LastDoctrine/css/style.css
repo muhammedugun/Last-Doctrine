@@ -289,6 +289,15 @@ body.selecting #pick{display:flex}body.selecting #startBox,body.selecting #card.
 #muteBtn svg{width:24px;height:24px;display:block}
 #muteBtn:hover,#muteBtn:focus-visible{color:#fff;outline:none;background:#173236}
 #muteBtn[aria-pressed="true"]{color:#c26a5a}
+/* music player */
+#musicPlayer{position:fixed;right:96px;top:0;z-index:7;height:calc(50px + env(safe-area-inset-top,0px));box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);display:flex;align-items:center;gap:2px;padding-left:6px;padding-right:8px;background:#0f2326;border-left:1px solid var(--hl);border-bottom:2px solid var(--hl)}
+#musicPlayer button{width:34px;height:34px;padding:7px;display:flex;color:var(--dim);background:none;border:0;border-radius:6px;cursor:pointer;transition:color .15s,background .15s}
+#musicPlayer button svg{width:100%;height:100%;display:block}
+#musicPlayer button:hover,#musicPlayer button:focus-visible{color:#fff;background:#173236;outline:none}
+#mPlayB[aria-pressed="true"]{color:#c9a24a}
+#mTitle{max-width:150px;margin-left:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;color:var(--dim)}
+@media (max-width:1100px){#mTitle{display:none}}
+@media (max-width:640px){#musicPlayer{padding-left:2px;padding-right:2px}#musicPlayer button{width:30px}}
 #sndBox{margin-top:16px;padding-top:14px;border-top:1px solid rgba(140,180,230,.18);display:flex;flex-direction:column;gap:12px}
 #sndBox .sndHead{margin-bottom:2px}
 #sndMute{width:36px;height:32px;padding:6px;display:flex;color:var(--fg);background:none;border:1px solid rgba(140,180,230,.28);border-radius:7px;cursor:pointer}
