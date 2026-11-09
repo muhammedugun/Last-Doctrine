@@ -327,14 +327,14 @@ function aiDeploy(ci,idle,ord){
 }
 /* air: bombers / ground-support planes strike the densest enemy ground stack in range, fighters and armed UAVs hit detected enemy troops */
 function aiAirGo(m,p){
-  m.mission=true;m.rtb=false;m.hold=null;m.task='attack';m.tgt={lon:p.lon,lat:p.lat};m.path=null;m.dest={lon:p.lon,lat:p.lat};m.res='';fogDirty=true;
+  m.mission=true;m.rtb=false;m.hold=null;m.eng=false;m.task='attack';m.tgt={lon:p.lon,lat:p.lat};m.path=null;m.dest={lon:p.lon,lat:p.lat};m.res='';fogDirty=true;
 }
 function aiAirOps(ci,air,ord){
   if(!air.length)return;
   var hs=UNITS_ON.filter(function(x){return !x.xship&&!isNavyUnit(x.uid)&&!isAirborne(x)&&hostile(ci,x.own);});
   if(!hs.length)return;
   air.forEach(function(m){
-    if(m.mission||m.dest||ord.n>=AIO.maxOrders||m.hp<m.max*.5)return;
+    if(m.mission||m.dest||m.strand||m.refit>0||ord.n>=AIO.maxOrders||m.hp<m.max*.5)return;
     var u=sOf(m);if(!u.at.some(function(v){return v>0;}))return;
     var base=m.base||m,mr=airRangeKm(m)*.9,cand=hs.filter(function(x){return kmBetween(base,x)<=mr;}).sort(function(a,b){return kmBetween(base,a)-kmBetween(base,b);});
     if(!cand.length)return;

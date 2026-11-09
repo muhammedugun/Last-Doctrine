@@ -46,7 +46,8 @@ function compAtk(m){return sOf(m).at.map(function(v){return v*(m.cp||1);});}
 function mergeInto(t,m){t.cp=(t.cp||1)+(m.cp||1);t.hp+=m.hp;t.max+=m.max;if(selU===m.id)selU=t.id;var _gi=selG.indexOf(m.id);if(_gi>=0){if(selG.indexOf(t.id)>=0)selG.splice(_gi,1);else selG[_gi]=t.id;}removeTroop(m.id);bLabel(t);fogDirty=true;return t;}
 function mergeCandidate(m,ref,km){
   if(m.own!==me||phase!=='play'||m.xship||isAirborne(m)&&!isHeli(m))return null;
-  return UNITS_ON.find(function(x){return x!==m&&!x.xship&&x.own===m.own&&x.uid===m.uid&&x.lv===m.lv&&!x.dest&&!!x.mission===!!m.mission&&kmBetween(x,ref)<=km;})||null;
+  if(isJet(m)&&(m.refit>0||m.strand))return null;   /* a refitting / stranded aircraft keeps its own status */
+  return UNITS_ON.find(function(x){return x!==m&&!x.xship&&x.own===m.own&&x.uid===m.uid&&x.lv===m.lv&&!x.dest&&!(isJet(x)&&(x.refit>0||x.strand))&&!!x.mission===!!m.mission&&kmBetween(x,ref)<=km;})||null;
 }
 function mergeArrive(m){var t=mergeCandidate(m,m,MERGE_KM);if(t){mergeInto(t,m);troopSig='';}}
 function removeTroop(id){
@@ -101,7 +102,7 @@ function moveTroops(dh){
     if(!m.path.length){m.dest=null;m.path=null;arr.push(m);}
     moved=true;});
   arr.forEach(function(m){if(UNITS_ON.indexOf(m)<0)return;
-    if(m.xship){m.xarrived=true;return;}                 /* transport ship reached its landing: xpTick unloads it (04e-transport.js) */
+    if(m.xship){m.xarrived=!m.xman;return;}                 /* transport ship reached its landing: xpTick unloads it (04e-transport.js) */
     if(m.xp&&xpBoard(m))return;                           /* ground troop reached the port capital: boards its transport ship */
     airArrive(m);mergeArrive(m);});
   airTick(dh);xpTick(dh);
@@ -116,6 +117,7 @@ function pickLL(cx,cy){
 }
 /* orders for the whole selection: move order of ONE troop towards a map click; returns '' or an error text */
 function orderMove(m,cx,cy){
+  if(m.xship)return xpShipClick(m,cx,cy)||'';
   if(isGroundUnit(m.uid))return groundMoveClick(m,cx,cy)||'';
   if(isNavyUnit(m.uid))return seaMoveClick(m,cx,cy)||'';
   var p=pickLL(cx,cy);if(!p)return TX('Hedef gezegenin üzerinde olmalı.','The target must be on the planet.');
@@ -125,7 +127,7 @@ function orderMove(m,cx,cy){
 function grpMembers(){   /* own, orderable troops of the current selection (the group, or just the selected troop) */
   var p=selU?troopOf(selU):null,L=selG.map(troopOf).filter(function(x){return x&&x.own===me&&!x.xship;});
   if(L.length>=2)return L;
-  return p&&p.own===me&&!p.xship?[p]:[];
+  return p&&p.own===me?[p]:[];
 }
 function grpSet(ids){   /* ids: own troops, >=1 */
   selectUnit(0);ids=ids.filter(function(i){return !!troopOf(i);});
@@ -157,7 +159,7 @@ function troopPanel(force){
   var m=selU?troopOf(selU):null;
   if(!m||!m.shown){if(!troopEl.hidden){troopEl.hidden=true;troopSig='';}return;}
   var u=sOf(m),own=m.own===me&&phase==='play',ally=isAlly(m.own);
-  var sig=[m.id,m.lv,Math.ceil(m.hp),Math.ceil(m.max),m.cp||1,own,ally,!!m.dest,!!m.mission,!!m.rtb,!!m.cont,m.task||'',mvId===m.id,atWar(m.own)?1:0,troopMsg,(m._fight?1:0)+''+(m._hit?1:0)+(m._blk?1:0),m.xship?(m.cargo||[]).length+':'+(m.xcombat?1:0)+':'+(m.xarrived?Math.ceil(m.xhold||0):''):'',m.xp?m.xp.port+'>'+m.xp.landing:''].join('|');
+  var sig=[m.id,m.lv,Math.ceil(m.hp),Math.ceil(m.max),m.cp||1,own,ally,!!m.dest,!!m.mission,!!m.rtb,!!m.cont,m.task||'',airSig(m),mvId===m.id,atWar(m.own)?1:0,troopMsg,(m._fight?1:0)+''+(m._hit?1:0)+(m._blk?1:0),m.xship?(m.cargo||[]).length+':'+(m.xcombat?1:0)+':'+(m.xarrived?Math.ceil(m.xhold||0):''):'',m.xp?m.xp.port+'>'+m.xp.landing:''].join('|');
   if(force||sig!==troopSig||troopEl.hidden){
     troopSig=sig;troopEl.innerHTML='';troopEl.hidden=false;
     var x=bk('button','×');x.type='button';x.id='troopX';x.setAttribute('aria-label',t('close'));x.addEventListener('click',function(){selectUnit(0);});troopEl.appendChild(x);
@@ -178,12 +180,12 @@ function troopPanel(force){
     else if(u.k==='heli')troopEl.appendChild(bk('small',TX('Menzil: sınırsız · pistsiz','Range: unlimited · no base needed')));
     troopEl.appendChild(bk('small',null)).id='troopPos';
     if(m.xship&&(own||ally)){troopEl.appendChild(bk('small',TX('Yük: ','Cargo: ')+(m.cargo&&m.cargo.length?xpCargoText(m):TX('boş','empty'))));
-      troopEl.appendChild(bk('small',TX('Çıkarma: ','Landing: ')+xpName(m.xland)+(m.xarrived&&m.xhold>0?TX(' · kıyıya yanaşıyor: ',' · approaching the coast: ')+hrs(m.xhold):'')+(m.xcombat?TX(' · ÇATIŞMADA: karaya çıkamaz',' · IN COMBAT: cannot unload'):'')));}
+      troopEl.appendChild(bk('small',TX('Çıkarma: ','Landing: ')+(m.xman?TX('denizde bekliyor','holding at sea'):xpName(m.xland))+(m.xarrived&&m.xhold>0?TX(' · kıyıya yanaşıyor: ',' · approaching the coast: ')+hrs(m.xhold):'')+(m.xcombat?TX(' · ÇATIŞMADA: karaya çıkamaz',' · IN COMBAT: cannot unload'):'')));}
     if(m.xp&&(own||ally))troopEl.appendChild(bk('small',TX('Deniz yolculuğu: ','Sea transit: ')+xpName(m.xp.port)+' → '+xpName(m.xp.landing)));
     if(troopMsg)troopEl.appendChild(bk('small',troopMsg));
-    if(own&&!m.xship){ /* transport ships are automatic: no manual orders */
+    if(own){ /* transport ships: sail to a sea point, or land the cargo at a coastal province */
       var ac=bk('div',null,'acts');
-      ac.appendChild(bBtn(mvId===m.id?TX('İptal','Cancel'):TX('Hareket','Move'),function(){mvId=mvId===m.id?0:m.id;troopMsg=mvId?(isGroundUnit(m.uid)?TX('Hedef için bir rota çizgisine tıkla (şehir olması gerekmez). Denizi geçmek için denize ya da karşı kıyıya tıkla: nakliye gemisi otomatik gelir.','Click a route line to choose a target (it need not be a city). To cross the sea, click the sea or the far coast: a transport ship is arranged automatically.'):isNavyUnit(m.uid)?TX('Hedef için bir deniz rota çizgisine tıkla.','Click a sea route line to choose a target.'):TX('Hedefi seçmek için haritaya tıkla.','Click the map to choose a target.')):'';canvas.classList.toggle('mv',!!mvId);troopPanel(true);}));
+      ac.appendChild(bBtn(mvId===m.id?TX('İptal','Cancel'):TX('Hareket','Move'),function(){mvId=mvId===m.id?0:m.id;troopMsg=mvId?(isGroundUnit(m.uid)?TX('Hedef için bir rota çizgisine tıkla (şehir olması gerekmez). Denizi geçmek için denize ya da karşı kıyıya tıkla: nakliye gemisi otomatik gelir.','Click a route line to choose a target (it need not be a city). To cross the sea, click the sea or the far coast: a transport ship is arranged automatically.')+xpPortHint():m.xship?TX('Gemiyi denizde bir noktaya göndermek için bir deniz rota çizgisine, yükü karaya çıkarmak için bir kıyı eyaletine tıkla.','Click a sea route line to sail there and hold, or a coastal province to land the cargo.'):isNavyUnit(m.uid)?TX('Hedef için bir deniz rota çizgisine tıkla.','Click a sea route line to choose a target.'):TX('Hedefi seçmek için haritaya tıkla.','Click the map to choose a target.')):'';canvas.classList.toggle('mv',!!mvId);troopPanel(true);}));
       if(m.dest)ac.appendChild(bBtn(TX('Durdur','Stop'),function(){if(isJet(m)&&m.mission)airAbort(m);else{m.dest=null;m.path=null;}troopPanel(true);}));
       if(u.k==='aircraft'){if(m.mission)ac.appendChild(bBtn(TX('Üsse dön','Return to base'),function(){airAbort(m);troopPanel(true);}));
         ac.appendChild(bBtn(TX('Sürekli görev: ','Continuous mission: ')+(m.cont?TX('açık','on'):TX('kapalı','off')),function(){m.cont=!m.cont;troopPanel(true);}));}
@@ -224,7 +226,7 @@ function canEngage(a,t){var u=sOf(a);if(sideOf(a.own).indexOf(t.own)>=0)return f
   if(isAirIha(t)&&!(isJet(a)&&a.mission))return false;
   var d=kmBetween(a,t);
   if(isJet(t)&&!t.mission&&!isAirborne(a)){var r=findRegion(t.lon,t.lat);if(r>=0&&findRegion(a.lon,a.lat)===r)return true;}
-  return canAttack(u,d,u.fm==='a'||detectedBy(a.own,t));}
+  return canAttack(u,d,true)&&(u.fm==='a'||!!detectedBy(a.own,t));}   /* range test first: detectedBy scans every unit, so it only runs for targets already in range */
 function fighters(list,t){return list.filter(function(a){return canEngage(a,t);});}
 function aiSees(){return true;} /* the AI decision modules ignore fog; canEngage is still required to attack */
 window.FOG={sight:function(id,lon,lat,km){SIGHT[id]={lon:+lon,lat:+lat,km:+km};fogDirty=true;},unsight:function(id){delete SIGHT[id];fogDirty=true;},radius:function(km){FOG_KM=+km;fogDirty=true;}};

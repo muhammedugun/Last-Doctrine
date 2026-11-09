@@ -114,7 +114,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:
 
 /* ================= HUD (top bar, province panel, cities, map controls) ================= */
 :root{--hb:rgba(9,22,26,.94);--hb2:rgba(17,40,44,.96);--hl:#2f5d57;--hh:#4aa38d;--gold:#e8c65d;--good:#7fe39a;--warn:#ff9a8a}
-#topbar{position:fixed;left:0;right:0;top:0;z-index:6;display:flex;align-items:stretch;min-height:50px;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 98px 0 0;background:linear-gradient(#12302f,#0a181b);border-bottom:2px solid var(--hl);box-shadow:0 2px 10px rgba(0,0,0,.5)}
+#topbar{position:fixed;left:0;right:0;top:0;z-index:6;display:flex;align-items:stretch;min-height:50px;box-sizing:border-box;padding:env(safe-area-inset-top,0px) calc(98px + var(--mpw,124px)) 0 0;background:linear-gradient(#12302f,#0a181b);border-bottom:2px solid var(--hl);box-shadow:0 2px 10px rgba(0,0,0,.5)}
 #topbar:has(#me[hidden]):has(#clock[hidden]){display:none}
 #me{display:flex;align-items:center;gap:10px;padding:0 12px 0 14px;min-width:150px;border-right:1px solid var(--hl);background:linear-gradient(90deg,rgba(63,138,120,.35),transparent)}
 #me[hidden]{display:none}
@@ -295,9 +295,9 @@ body.selecting #pick{display:flex}body.selecting #startBox,body.selecting #card.
 #musicPlayer button svg{width:100%;height:100%;display:block}
 #musicPlayer button:hover,#musicPlayer button:focus-visible{color:#fff;background:#173236;outline:none}
 #mPlayB[aria-pressed="true"]{color:#c9a24a}
-#mTitle{max-width:150px;margin-left:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;color:var(--dim)}
+#mTitle{display:none;max-width:150px;margin-left:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;color:var(--dim)}
 @media (max-width:1100px){#mTitle{display:none}}
-@media (max-width:640px){#musicPlayer{padding-left:2px;padding-right:2px}#musicPlayer button{width:30px}}
+@media (max-width:640px){:root{--mpw:100px}#musicPlayer{padding-left:2px;padding-right:2px}#musicPlayer button{width:30px}}
 #sndBox,#a11yBox{margin-top:16px;padding-top:14px;border-top:1px solid rgba(140,180,230,.18);display:flex;flex-direction:column;gap:12px}
 #sndBox .sndHead{margin-bottom:2px}
 #sndMute{width:36px;height:32px;padding:6px;display:flex;color:var(--fg);background:none;border:1px solid rgba(140,180,230,.28);border-radius:7px;cursor:pointer}
@@ -438,11 +438,24 @@ body.troopOpen #newsToast{display:none}
 @media (max-width:760px){.nw{grid-template-columns:1fr}#newsToast{left:10px;bottom:calc(70px + env(safe-area-inset-bottom,0px))}}
 
 /* ---- main menu ---- */
-#mainMenu{position:fixed;inset:0;z-index:8;display:flex;align-items:center;padding:0 max(24px,7vw);background:linear-gradient(90deg,rgba(3,5,11,.92) 0%,rgba(3,5,11,.7) 38%,rgba(3,5,11,0) 75%)}
+#mainMenu{position:fixed;inset:0;z-index:8;display:flex;align-items:center;padding:0 max(24px,7vw);background:linear-gradient(90deg,rgba(3,5,11,.9) 0%,rgba(3,5,11,.6) 34%,rgba(3,5,11,0) 70%)}
 #mainMenu[hidden]{display:none}
-.mmBox{width:min(340px,100%)}
-.mmBox h1{margin:0;font-size:clamp(32px,6vw,48px);font-weight:500;letter-spacing:.02em;color:#fff}
-.mmSub{margin:4px 0 28px;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+.mmBox{width:min(620px,100%);position:relative;z-index:2}
+.mmBox h1{margin:0;font-size:clamp(40px,7.4vw,92px);line-height:.95;font-weight:600;letter-spacing:.06em;text-transform:uppercase;background:linear-gradient(180deg,#fff 20%,#9fc2ea 70%,#4f7fb8);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 28px rgba(90,150,230,.55)) drop-shadow(0 2px 0 rgba(0,0,0,.6))}
+.mmBox h1 span{display:block;font-size:.52em;letter-spacing:.5em;font-weight:500;margin-bottom:.12em;background:linear-gradient(180deg,#ffe9a8,#e0b84c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mmSub{margin:14px 0 14px;font-size:13px;letter-spacing:.24em;text-transform:uppercase;color:#9db3d1}
+.mmRule{display:block;height:1px;width:min(340px,100%);margin:0 0 28px;background:linear-gradient(90deg,#e0b84c,rgba(224,184,76,0))}
+.mmBtns,.mmSaves{max-width:340px}
+#mmBg{position:fixed;inset:0;z-index:7;pointer-events:none;overflow:hidden;display:none}
+body.inmenu #mmBg{display:block}
+#mmBg>*{position:absolute;inset:0}
+.mmNeb{background:radial-gradient(60% 50% at 82% 18%,rgba(120,60,200,.28),transparent 70%),radial-gradient(55% 55% at 15% 85%,rgba(30,110,200,.26),transparent 70%),radial-gradient(40% 40% at 70% 90%,rgba(200,90,60,.16),transparent 70%);mix-blend-mode:screen;animation:mmBreath 14s ease-in-out infinite alternate}
+.mmVig{background:radial-gradient(ellipse at 50% 50%,transparent 50%,rgba(0,0,0,.6) 100%)}
+.mmFoot{top:auto;height:2px;background:linear-gradient(90deg,transparent,#e0b84c 30%,#4f8fd8 70%,transparent);opacity:.7}
+@keyframes mmSpin{to{transform:rotate(360deg)}}
+@keyframes mmBreath{from{opacity:.65}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.mmNeb{animation:none}}
+@media (max-width:600px){}
 .mmBox h2{margin:0 0 12px;font-size:15px;font-weight:500;letter-spacing:.1em;text-transform:uppercase}
 .mmBtns,.mmSaves{display:flex;flex-direction:column;gap:8px}
 .mmSaves{margin-bottom:14px}
@@ -724,3 +737,17 @@ html[data-motion="reduce"] #units .cfxd span.dying{animation:jFade .45s ease-out
 .segOpts button:hover,.segOpts button:focus-visible{color:var(--fg);outline:1px solid rgba(140,180,230,.5)}
 .segOpts button[aria-pressed="true"]{color:#fff;background:#2b66a8;border-color:#2b66a8}
 #a11yBox .setRow{flex-wrap:wrap}
+
+/* ---- 3D-look unit figures (13d-unit-3d.js): no badge box, model stands on the map with a team flag ---- */
+#units span{width:54px;height:45px;background:none!important;border:0!important;box-shadow:none;--uf:#8a93a0}
+#units span.me{--uf:#3d8bff}#units span.al{--uf:#46c46e}#units span.en{--uf:#e04545}#units span.ne{--uf:#aab2bd}
+#units span[data-doc]::before{display:none}
+#units span em.ic{inset:0 0 6px 0;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
+#units span u.pp{left:50%;transform:translateX(-50%);bottom:0;margin-left:-14px}
+#units span s.hb{right:auto;left:50%;margin-left:-6px;bottom:0;width:20px}
+#units span.sel{outline:0;filter:drop-shadow(0 0 2px #ffd27a) drop-shadow(0 0 5px #ffd27a)}
+#units span:hover{filter:brightness(1.15) drop-shadow(0 0 3px #fff)}
+
+/* photo unit images */
+#troop .tdArt img.uPhotoCard{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:3px}
+#troop .tdArt .tdLv,#troop .tdArt .tdDoc{text-shadow:0 1px 2px #000;color:#fff;z-index:1}

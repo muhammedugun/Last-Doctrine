@@ -79,7 +79,7 @@ function xpPlan(m,from,T){
   if(!Ls.length)return{err:TX('Bu hedefin yakınında çıkarma yapılabilecek bir kıyı eyaleti yok.','There is no coastal province near that target where troops can land.')};
   /* port candidates: own / allied port provinces reachable by land from the troop */
   var Ps=xpPortProvinces().filter(function(r){var a=regAnchor(r),sn=routeSnap(a.lon,a.lat,60);return sn&&xpCompOfSnap(sn)===cu;});
-  if(!Ps.length)return{err:TX('Kullanılabilir liman yok: kara yoluyla ulaşılabilen kendi veya müttefik bir Liman / Tersane eyaleti gerekir.','No usable port: you need your own or an allied Port / Shipyard province reachable by land.')};
+  if(!Ps.length)return{err:TX('Kullanılabilir liman yok: kara yoluyla ulaşılabilen kendi veya müttefik bir Liman / Tersane eyaleti gerekir. Önce kıyıdaki bir eyalette Liman inşa et.','No usable port: to cross the sea you need your own or an allied Port / Shipyard province reachable by land. Build a Port in a coastal province first.')};
   var lc=regAnchor(Ls[0].r);
   Ps=Ps.map(function(r){var a=regAnchor(r);return[kmBetween(m,a)/sp+kmBetween(a,lc)/ssp,r];}).sort(function(a,b){return a[0]-b[0];}).slice(0,XP.ports).map(function(x){return x[1];});
   var best=null;
@@ -148,6 +148,7 @@ function xpSunk(s){xpToast(TX('Nakliye gemisi batırıldı: gemideki '+(s.cargo|
 function xpTick(dh){
   UNITS_ON.slice().forEach(function(s){
     if(!s.xship||UNITS_ON.indexOf(s)<0)return;
+    if(!s.dest&&!s.xarrived&&!s.xman)s.xman=1;             /* order cancelled with Stop: hold at sea */
     s.xcombat=!!s._hit;                                    /* attacked: damage is dealt by the general combat model (04f-combat.js) */
     if(s.xarrived&&s.xhold>0)s.xhold-=dh;                  /* still approaching the landing coast */
     if(s.xarrived&&!(s.xhold>0)&&!s.xcombat)xpUnload(s);
@@ -158,3 +159,28 @@ function xpCargoText(s){return (s.cargo||[]).map(function(c){return unitOf(c.uid
 function xpLabel(m){var u=unitOf(m.uid),n=(m.cargo||[]).length;
   m.el.textContent='⚓ '+u.n.slice(0,3)+' ×'+n;
   m.el.title=u.n+TX(' · yük: ',' · cargo: ')+(n?xpCargoText(m):TX('boş','empty'))+TX(' · can ',' · HP ')+fmtN(m.hp)+' / '+fmtN(m.max);}
+
+/* hint shown when a land troop enters move mode and the player has no usable Port / Shipyard (sea crossings need one) */
+function xpPortHint(){
+  try{if(xpPortProvinces().length)return '';}catch(e){return '';}
+  return TX(' ⚠ Limanın yok: kara birlikleri denizi geçemez. Önce kıyıdaki bir eyalette Liman / Tersane inşa et.',' ⚠ You have no Port or Shipyard: land troops cannot cross the sea. Build one in a coastal province first.');
+}
+/* manual control of a loaded transport ship (player order):
+   click a coastal province -> sail to its coast and land the cargo there; click a sea route line -> sail there and hold (xman) until given a new order */
+function xpShipClick(m,cx,cy){
+  if(m.xcombat)return TX('Nakliye gemisi çatışmada.','The transport ship is in combat.');
+  var p=pickLL(cx,cy);if(!p)return TX('Hedef gezegenin üzerinde olmalı.','The target must be on the planet.');
+  seaBuild();var r=findRegion(p.lon,p.lat);
+  if(r>=0){
+    if(!COASTAL[r]||SEA.port[r]===undefined)return TX('Çıkarma için kıyıdaki bir eyalete tıkla.','Click a coastal province to land the cargo.');
+    var nd=SEA.nodes[SEA.port[r]],sn=seaSnap(nd.lon,nd.lat,1e9);if(!sn)return TX('Deniz rotası bulunamadı.','No sea route found.');
+    var e=seaMoveTo(m,sn);if(e)return e;
+    var a=regAnchor(r),fs=routeSnap(a.lon,a.lat,60),fin=fs?{lon:fs.lon,lat:fs.lat}:{lon:a.lon,lat:a.lat};
+    (m.cargo||[]).forEach(function(cg){cg.final=fin;});
+    m.xland=r;m.xkey='manual'+m.id;m.xman=0;m.xhold=0;m.xarrived=!m.dest;
+  }else{
+    var e2=seaMoveClick(m,cx,cy);if(e2)return e2;
+    m.xman=1;m.xarrived=false;m.xhold=0;
+  }
+  bLabel(m);troopSig='';return '';
+}

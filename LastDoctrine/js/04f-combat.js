@@ -129,7 +129,7 @@ function cbRound(){
 /* entry point called every frame by tickTime: sub-steps of movement + hourly damage rounds */
 function advanceTroops(dh){
   var n=cbHasWar()?Math.min(COMBAT.maxSub,Math.max(1,Math.ceil(dh/COMBAT.sub))):1,s=dh/n;   /* sub-steps only matter while a war can produce combat */
-  mslLand();
+  mslLand();if(typeof airImpact==='function')airImpact();
   for(var i=0;i<n;i++){cbScan();moveTroops(s);cbAcc+=s;if(cbAcc>=1){cbAcc-=1;cbRound();}}
 }
 function cbStatusText(m){

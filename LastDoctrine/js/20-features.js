@@ -16,7 +16,7 @@ function warBordersRefresh(){
   function en(r){return r>=0&&!!WAR[OWNER[r]]&&!DEAD[OWNER[r]];}
   var ch=[];
   /* the country's own outline (land borders + coast) ... */
-  WORLD.k.forEach(function(q,k){var p=WORLD.kp[k];if((p[0]>=0&&WAR[p[0]]&&!DEAD[p[0]])||(p[1]>=0&&WAR[p[1]]&&!DEAD[p[1]]))ch.push(q);});
+  WORLD.k.forEach(function(q,k){var p=WORLD.kp[k];if(en(p[0])||en(p[1]))ch.push(q);});   /* kp holds REGION indices, not country indices: en() maps them through OWNER */
   /* ... plus the moving front line inside it, where conquered provinces meet the enemy's remaining ones */
   WORLD.b.forEach(function(q,k){var p=WORLD.bp[k];if(en(p[0])!==en(p[1]))ch.push(q);});
   if(!ch.length)return;

@@ -23,6 +23,13 @@ function cfxFire(a,t){
   var big=sOf(a).fm==='a'||isNavyUnit(a.uid)||a.uid==='tank'||a.uid==='tank_destroyer';
   cfxPush({k:'muz',V:lrVec(a.lon,a.lat),B:lrVec(t.lon,t.lat),big:big,dur:300});
 }
+/* ---- air-launched weapons (04d-air.js): missile with smoke trail, or a stick of falling bombs, flying from the circling aircraft to the target ---- */
+function afxAdd(a,t,bomb){
+  if(!(cfxVis(a)||t.shown||t.own===me))return;
+  var km=kmBetween(a,t);
+  var v=airVis(a);cfxPush({k:'air',V:lrVec(v.lon,v.lat),B:lrVec(t.lon,t.lat),bomb:bomb,fl:airFlightMs(a,t),dur:airFlightMs(a,t)+500});
+}
+function afxHit(c,bomb,R){cfxPush({k:'imp',V:lrVec(c.lon,c.lat),big:!!bomb,dur:bomb?700:480});}
 /* ---- hit flash (Web Animations: restarts instantly, no class juggling / forced reflow) ---- */
 function cfxFlash(m){
   var el=m.el;if(!el||!m.vis||!el.animate)return;
@@ -59,7 +66,6 @@ function cfxOnDamage(m,amount,pre,ghost0,hp0,dead){
   cfxPush({k:'imp',V:lrVec(m.lon,m.lat),big:big,dur:480});
   cfxPush({k:'num',V:lrVec(m.lon,m.lat),txt:'-'+Math.max(1,Math.round(dealt)),sz:big?19:14,dx:(Math.random()-.5)*34,
     col:dead?'#ffd27a':m.own===me?'#ff7a6b':isAlly(m.own)?'#ffb08a':'#fff3b0',dur:dead?1300:1000});
-  if(typeof cfxShake==='function'&&(dead||big))cfxShake(dead?.3+.05*Math.min(m.cp||1,5)+(isNavyUnit(m.uid)?.1:0):.14,m.lon,m.lat);   /* camera shake scales with the blast */
   if(dead)cfxDeath(m);
   else{cfxFlash(m);cfxGhost(m,Math.max(pre,ghost0));}
 }
@@ -96,6 +102,17 @@ function cfxSvg(Wd,Hd,zmin){
         if(dist>24&&dist<900){var fl=Math.min(240,70+dist*.5),tk=Math.min(1,t/fl),hd=tk,tl=Math.max(0,tk-.28),fade=t<fl?1:Math.max(0,1-(t-fl)/(e.dur-fl));
           h+=cfxLine(mx+dx*tl,my+dy*tl,mx+dx*hd,my+dy*hd,'stroke:#ffe39a;stroke-width:2.2;stroke-opacity:'+(.95*fade).toFixed(2))
            +cfxLine(mx+dx*tl,my+dy*tl,mx+dx*hd,my+dy*hd,'stroke:#fff;stroke-width:.9;stroke-opacity:'+fade.toFixed(2));}}
+    }else if(e.k==='air'){
+      var Q2=lrPt(e.B,1,Wd,Hd,zmin);if(!Q2)return;
+      var f=Math.min(1,t/e.fl),n2=e.bomb?4:1;
+      for(i=0;i<n2;i++){
+        var f2=e.bomb?Math.max(0,Math.min(1,(t-i*140)/(e.fl-n2*140+140))):f;if(f2<=0||f2>=1)continue;
+        var ex=e.bomb?f2*f2:f2,bx=x+(Q2[0]-x)*ex,by=y+(Q2[1]-y)*ex+(e.bomb?-Math.sin(Math.PI*f2)*0:0),tl=Math.max(0,ex-(e.bomb?.18:.3)),
+            tx=x+(Q2[0]-x)*tl,ty=y+(Q2[1]-y)*tl,sc=e.bomb?1+1.2*Math.sin(Math.PI*f2):1;
+        h+=cfxLine(tx,ty,bx,by,'stroke:rgba(230,230,235,.55);stroke-width:'+(e.bomb?2.5:3.5)+';stroke-opacity:'+(1-f2*.5).toFixed(2));
+        h+=cfxLine(tx,ty,bx,by,'stroke:'+(e.bomb?'#ffd27a':'#ffb347')+';stroke-width:1.6');
+        h+=cfxCirc(bx,by,(e.bomb?3.2:3)*sc,'fill:'+(e.bomb?'#2b2f36':'#fff')+';stroke:'+(e.bomb?'#ffd27a':'#ff8a3d')+';stroke-width:1.6');}
+      if(t<220)h+=cfxCirc(x,y,4+10*t/220,'fill:rgba(255,236,170,'+(.8*(1-t/220)).toFixed(2)+')');   /* launch flash at the aircraft */
     }else if(e.k==='imp'){
       k=t/e.dur;var q=cfxEase(k),sz=e.big?1.55:1,inv=1-k;
       if(k<.35)h+=cfxCirc(x,y,(5+9*sz)*Math.min(1,k*5),'fill:rgba(255,246,206,'+(.95*(1-k/.35)).toFixed(2)+')');

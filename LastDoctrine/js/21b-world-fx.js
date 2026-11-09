@@ -127,10 +127,10 @@ function cfxCamPost(){
   var ml=mslLand;mslLand=function(){
     var now=performance.now(),due=MSL_PEND.filter(function(p){return p.due<=now;});
     var r=ml.apply(this,arguments);
-    try{due.forEach(function(p){cfxShake(.45*Math.min(1.6,p.R/25),p.c.lon,p.c.lat);});}catch(e){}return r;};   /* missile impact: strength follows the blast radius */
+    return r;};   /* missile impact: strength follows the blast radius */
   var as=airStrike;airStrike=function(m){
     var r=as.apply(this,arguments);
-    try{var b=!!unitOf(m.uid).bomb;if(cfxVis(m))cfxShake(b?.38*Math.min(1.6,aoeRadius(m)/20):.12,m.lon,m.lat);}catch(e){}return r;};
+    return r;};
   var np=nPush;nPush=function(o){var r=np.apply(this,arguments);try{if(o&&o.k==='war')cfxWar();}catch(e){}return r;};   /* war declared by or against the player */
   var sw=setWar;setWar=function(ci,on){var r=sw.apply(this,arguments);try{if(r&&on)cfxWar();}catch(e){}return r;};
   var wo=wonShow;wonShow=function(){var r=wo.apply(this,arguments);try{cfxPunch(.09);cfxShake(.3);}catch(e){}return r;};

@@ -4,7 +4,7 @@
    Discovered area is remembered for the whole game. The fog is redrawn whenever the sources change (conquest/loss). */
 var FW=2048,FH=1024,FOG_KM=150,fogOn=false,fogDirty=false,SIGHT={},seenData=null,REGA={};
 function mkC(){var c=document.createElement('canvas');c.width=FW;c.height=FH;return c;}
-var visC=mkC(),expC=mkC(),fogC=mkC(),visX=visC.getContext('2d'),expX=expC.getContext('2d',{willReadFrequently:true}),fogX=fogC.getContext('2d'),fogTex=new THREE.CanvasTexture(fogC);
+var visC=mkC(),expC=mkC(),fogC=mkC(),visX=visC.getContext('2d',{willReadFrequently:true}),expX=expC.getContext('2d',{willReadFrequently:true}),fogX=fogC.getContext('2d'),fogTex=new THREE.CanvasTexture(fogC);
 function fclr(x){x.globalCompositeOperation='source-over';x.fillStyle='#000';x.fillRect(0,0,FW,FH);}
 fclr(visX);fclr(expX);fclr(fogX);
 function seeReg(x,i,col,bw){x.fillStyle=col;x.strokeStyle=col;x.lineJoin='round';x.lineWidth=bw;
@@ -53,7 +53,7 @@ function unitsDraw(){
   spin.updateMatrixWorld(true);var Wd=window.innerWidth,Hd=window.innerHeight,zmin=1/camera.position.z+.02,DR=.017453293;
   UNITS_ON.forEach(function(m){
     var on=false;
-    if(m.shown&&camera.position.z<=UNIT_ICON_ZOOM){var lo=m.lon*DR,la=m.lat*DR,cl=Math.cos(la);uv3.set(cl*Math.cos(lo),Math.sin(la),-cl*Math.sin(lo)).applyMatrix4(spin.matrixWorld);
+    if(m.shown&&camera.position.z<=UNIT_ICON_ZOOM){var vp=m.vlon!=null?{lon:m.vlon,lat:m.vlat}:m,lo=vp.lon*DR,la=vp.lat*DR,cl=Math.cos(la);uv3.set(cl*Math.cos(lo),Math.sin(la),-cl*Math.sin(lo)).applyMatrix4(spin.matrixWorld);
       if(uv3.z>zmin){uv3.project(camera);m.el.style.transform='translate('+((uv3.x*.5+.5)*Wd).toFixed(1)+'px,'+((-uv3.y*.5+.5)*Hd).toFixed(1)+'px) translate(-50%,-50%)'+(typeof juiceUnitXf==='function'?juiceUnitXf(m):'');on=true;}}
     if(on&&!m.vis){m.el.style.display='block';m.vis=true;}else if(!on&&m.vis){m.el.style.display='none';m.vis=false;}
   });

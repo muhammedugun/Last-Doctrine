@@ -64,7 +64,8 @@ function statTxt(u){return TX('Hız ','Speed ')+fmtKm(u.sp)+TX(' km/s · Can ','
    Building level only changes the production SPEED (LVL_MULT x1 / x1.5 / x2) and the level of the troop produced. */
 var LV_UNIT=[1,1.25,1.5];
 function unitMult(l){return LV_UNIT[Math.min(Math.max(Math.floor(+l)||1,1),LV_UNIT.length)-1];}
-function unitCost(u,l){var m=unitMult(l);return[Math.round(u.c[0]*m),Math.round(u.c[1]*m)];}
+var COST_K=1.35;   /* economy balance: every unit costs 35 % more */
+function unitCost(u,l){var m=unitMult(l)*COST_K;return[Math.round(u.c[0]*m),Math.round(u.c[1]*m)];}
 function unitTime(u,l){return u.t*unitMult(l);}
 function queueLv(o,uid){return Math.min(Math.max(o.l,1),MAX_LVL);}   /* level of a troop ordered at building o (research limit added in 13-screens.js) */
 var UNIT_BY=null;

@@ -1,7 +1,7 @@
 /* i18n: language dictionary + settings. Loaded before boot. Use t('key') for any UI text. */
 var I18N={
 tr:{
-title:'Geoplanetical: 3D dünya prototipi',canvas:'Etkileşimli 3D dünya',hint:'Döndürmek için sürükle, bilgi için bir bölgeye tıkla. Shift+sürükle: alan seç · Ctrl+tık: gruba ekle.',close:'Kapat',
+title:'Last Doctrine: 3D dünya prototipi',canvas:'Etkileşimli 3D dünya',hint:'Döndürmek için sürükle, bilgi için bir bölgeye tıkla. Shift+sürükle: alan seç · Ctrl+tık: gruba ekle.',close:'Kapat',
 country:'Ülke',continent:'Kıta',population:'Ülke nüfusu',gdp:'Ülke GSYİH’si',csize:'Ülke boyutu',mainSide:'Ana / yan eyalet',rtype:'Eyalet türü',vp:'Zafer puanı',slot:'Bina slotu',capture:'Ele geçirme süresi',
 startWith:'Bu ülkeyle başla',startText:'Oyuna başlamak için bir ülke seç: haritada ülkeye tıkla ya da adını ara.',search:'Ülke ara…',searchLabel:'Ülke ara',
 yourCountry:'Ülken: ',change:'Değiştir',money:'Para ',material:'Malzeme ',research:'Araştırma ',manpower:'İnsan Gücü ',trade:'Ticaret ',perWeek:'/hafta',
@@ -12,7 +12,7 @@ settings:'Ayarlar',language:'Dil',
 cities:'Şehirler',cityList:'Şehir listesi',buildQueue:'Yapım sırası',sortBy:'Sırala',sortName:'Ad',sortType:'Tür',sortFree:'Boş slot',zoomIn:'Yakınlaştır',zoomOut:'Uzaklaştır',fitCountry:'Ülkene git',m_money:'Para',m_mat:'Malzeme',m_rp:'Araştırma Puanı',m_man:'İnsan Gücü',m_trade:'Ticaret (haftalık)'
 },
 en:{
-title:'Geoplanetical: 3D world prototype',canvas:'Interactive 3D world',hint:'Drag to rotate, click a region for info. Shift+drag: select an area · Ctrl+click: add to group.',close:'Close',
+title:'Last Doctrine: 3D world prototype',canvas:'Interactive 3D world',hint:'Drag to rotate, click a region for info. Shift+drag: select an area · Ctrl+click: add to group.',close:'Close',
 country:'Country',continent:'Continent',population:'Country population',gdp:'Country GDP',csize:'Country size',mainSide:'Main / side province',rtype:'Province type',vp:'Victory points',slot:'Building slots',capture:'Capture time',
 startWith:'Start with this country',startText:'Pick a country to start: click it on the map or search by name.',search:'Search country…',searchLabel:'Search country',
 yourCountry:'Your country: ',change:'Change',money:'Money ',material:'Materials ',research:'Research ',manpower:'Manpower ',trade:'Trade ',perWeek:'/week',

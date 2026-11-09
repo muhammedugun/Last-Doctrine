@@ -1,3 +1,6 @@
 -Oyunda hem tek oyunculu mod hem de çok oyunculu mod olacak. Şuan zaten tek oyunculu mod var. Çok oyunculu modu da ekle. Çok oyunculu mod peer to peer mantığında olacak yani bir oyuncu bir host olarak bir oda açacak, arkadaşı da onun odasına girecek ve sonra host oyunu başlatacak.
+-2024 gerçek dünya senaryosu modunda yapay zekalar savaşta olan bir müttefiğine körü körüne yardım etmeyecek. Ülkelerin gerçek dünyadaki kimi kişilikleri olacak ve buna göre kararlar verecekler. Örneğin gerçek dünyada Türkiye NATO birliğinde ama NATO müttefikleri her konuda Türkiye ile aynı fikirde değil, mesela Türkiye israile savaş açarsa NATO birlikleri körü körüne Türkiyeye yardım etmeyecek. Oyunda da buna benzer şeyler olsun istiyorum, yani düz mantık bir yapay zeka yerine çok daha akıllı bir yapay zeka sistemi olmalı.
 -Oyunun şuanki görsel stilini beğenmiyorum, bu oyuna nasıl bir tema ve görsel stil uygun olur?
--Arayüzde sağ üstte müzik oynatma kısmı ile oyun hızı kontrolü kısmı üst üste bindiği için oyuncu oyun hızını ayarlayamıyor. Bu sorun düzeltilsin.
+-Denize kıyısı olan ülkelerde başlangıçta en az bir eyalette liman olsun, liman sayısı ülkenin büyüklüğüne göre olsun. Küçük ülkelerde 1 tane orta ülkelerde 2 tane, büyük ülkelerde 3 tane olsun. Ayrıca bir istisna olarak tüm adalarda en az 1 tane liman olsun.
+-Nedense kara birliğini sadece başka bir kıyıya gönderebiliyorum ama denize gönderemiyorum
+-Helikopterler uçaklara saldıramasın, helikopterler sadece kara ve deniz birliklerine saldırabilsin.

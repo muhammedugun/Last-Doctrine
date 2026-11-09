@@ -97,7 +97,8 @@ function flyProv(r){
   var a=REGA[r]||(REGA[r]=anchorInside(r,anchorOf(WORLD.r[r].p,WORLD.r[r].b)));
   fly={y:-Math.PI/2-a.lon*DR_,x:Math.max(-1.3,Math.min(1.3,a.lat*DR_)),z:Math.min(camera.position.z,1.7)};touch();
 }
-var ctTab='list',ctSort='name',ctAsc=true;
+var ctTab='list',ctSort='type',ctAsc=true;
+citiesSortEl.value=ctSort;   /* default sorting: by type (main provinces first) */
 var CT_RES={money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/>',mat:'<path d="M3 8l9-4 9 4v8l-9 4-9-4zM3 8l9 4 9-4M12 12v8"/>',rp:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8"/>'};
 /* hourly yield of one province: tax + what its production buildings make (level multiplier, conquest penalty) */
 function ctYield(r){var pv=PROV[r],e=eff(r),o={money:provTax(r,me),mat:0,rp:0};pv.buildings.forEach(function(x){var b=bOf(x.t);if(b&&b.out)o[b.out]+=bRate(b,x.l)*e;});return o;}

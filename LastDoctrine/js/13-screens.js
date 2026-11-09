@@ -164,7 +164,7 @@ function scSplitHp(m,n){var cp=m.cp||1,h=Math.floor(m.hp/cp*n+1e-9);return[h,m.h
 function scSplit(m,n){
   var cp=m.cp||1;if(m.dest||n<1||n>=cp)return;
   var id=makeTroop(m.uid,m.own,m.lon,m.lat,{lv:m.lv,mission:m.mission}),t=troopOf(id);if(!t)return;
-  if(m.base)t.base={lon:m.base.lon,lat:m.base.lat};t.baseR=m.baseR;t.task=m.task;t.tgt=m.tgt;t.cont=m.cont;t.hold=m.hold;t.rtb=m.rtb;
+  if(m.base)t.base={lon:m.base.lon,lat:m.base.lat};t.baseR=m.baseR;t.task=m.task;t.tgt=m.tgt;t.cont=m.cont;t.hold=m.hold;t.rtb=m.rtb;t.acd=m.acd;t.refit=m.refit;t.strand=m.strand;t.landR=m.landR;t.landOk=m.landOk;
   var h1=sOf(m).hp,hp=scSplitHp(m,n);
   t.cp=n;t.max=n*h1;t.hp=hp[0];m.cp=cp-n;m.max=m.cp*h1;m.hp=hp[1];
   scMsg=TX('Birlik bölündü.','Troop split.');bLabel(m);bLabel(t);fogDirty=true;
@@ -331,7 +331,7 @@ function snapGame(){
   var own={},pv={};OWNER.forEach(function(o,r){if(o!==WORLD.r[r].c)own[r]=o;});
   PROV.forEach(function(p,r){if(p.buildings.length||p.cons.length||p.pen)pv[r]={b:p.buildings,c:p.cons,pen:p.pen};});
   return{v:1,ts:Date.now(),me:me,tH:tH,tWeek:tWeek,speed:tSpeed,eco:{money:ECO.money,mat:ECO.mat,rp:ECO.rp,man:ECO.man},own:own,prov:pv,trade:TRADE,war:WAR,rel:REL,rv:2,aidm:AIDM,ally:ALLY,perm:PERM,pass:PASS,reli:RELIAB,aidt:AIDT,duty:DUTY,rs:RS,
-    units:UNITS_ON.map(function(m){return{uid:m.uid,lv:m.lv,own:m.own,lon:m.lon,lat:m.lat,hp:m.hp,max:m.max,cp:m.cp||1,mission:m.mission,dest:m.dest,path:m.path,base:m.base,baseR:m.baseR,task:m.task,tgt:m.tgt,cont:m.cont,hold:m.hold,rtb:m.rtb,xp:m.xp,xship:m.xship,cargo:m.cargo,xkey:m.xkey,xt:m.xt,xland:m.xland,xarrived:m.xarrived,xhold:m.xhold,auto:m.auto,fireAt:m.fireAt};})};}
+    units:UNITS_ON.map(function(m){return{uid:m.uid,lv:m.lv,own:m.own,lon:m.lon,lat:m.lat,hp:m.hp,max:m.max,cp:m.cp||1,mission:m.mission,dest:m.dest,path:m.path,base:m.base,baseR:m.baseR,task:m.task,tgt:m.tgt,cont:m.cont,hold:m.hold,rtb:m.rtb,acd:m.acd,refit:m.refit,strand:m.strand,eng:m.eng,landR:m.landR,landOk:m.landOk,xp:m.xp,xship:m.xship,cargo:m.cargo,xkey:m.xkey,xt:m.xt,xland:m.xland,xarrived:m.xarrived,xhold:m.xhold,auto:m.auto,fireAt:m.fireAt};})};}
 function saveGame(s){try{localStorage.setItem('ld_save_'+s,JSON.stringify(snapGame()));gmMsg=TX('Kaydedildi.','Saved.');}catch(e){gmMsg=TX('Kaydedilemedi.','Could not save.');}}
 function loadGame(s){
   var d;try{d=JSON.parse(localStorage.getItem('ld_save_'+s));}catch(e){}
@@ -342,7 +342,7 @@ function loadGame(s){
   Object.keys(d.prov).forEach(function(r){var p=PROV[r],q=d.prov[r];p.buildings=q.b;p.cons=q.c;p.pen=q.pen?{el:q.pen.el!=null?q.pen.el:(q.pen.tot-q.pen.left)/q.pen.tot*ECON.conquestPenalty.days*ECON.conquestPenalty.dayHours}:null;});
   ECO.money=d.eco.money;ECO.mat=d.eco.mat;ECO.rp=d.eco.rp;ECO.man=d.eco.man;TRADE=d.trade;WAR=d.war;REL=(d.rv>=2?d.rel:relMigrate(d.rel,d.me))||{};AIDM=d.aidm||{};ALLY=d.ally;PERM=d.perm;PASS=d.pass||{};RELIAB=d.reli||{};AIDT=d.aidt||{};DUTY=d.duty||{};RS=d.rs||{done:{},act:[]};
   tH=d.tH;tWeek=d.tWeek;tSpeed=d.speed||1;tPaused=true;tShown=-1;
-  unitsClear();d.units.forEach(function(u){var id=makeTroop(u.uid,u.own,u.lon,u.lat,{lv:u.lv,mission:u.mission}),t=troopOf(id);if(!t)return;t.lon=u.lon;t.lat=u.lat;t.hp=u.hp;t.max=u.max;t.cp=u.cp;t.dest=u.dest;t.path=u.path;if(u.base)t.base=u.base;if(u.baseR!==undefined)t.baseR=u.baseR;t.task=u.task;t.tgt=u.tgt;t.cont=u.cont;t.hold=u.hold;t.rtb=u.rtb;if(u.auto!==undefined&&u.auto!==null)t.auto=u.auto;if(u.fireAt)t.fireAt=u.fireAt;if(u.xp)t.xp=u.xp;if(u.xship){t.xship=u.xship;t.cargo=u.cargo||[];t.xkey=u.xkey;t.xt=u.xt;t.xland=u.xland;t.xarrived=u.xarrived;t.xhold=u.xhold;}bLabel(t);});
+  unitsClear();d.units.forEach(function(u){var id=makeTroop(u.uid,u.own,u.lon,u.lat,{lv:u.lv,mission:u.mission}),t=troopOf(id);if(!t)return;t.lon=u.lon;t.lat=u.lat;t.hp=u.hp;t.max=u.max;t.cp=u.cp;t.dest=u.dest;t.path=u.path;if(u.base)t.base=u.base;if(u.baseR!==undefined)t.baseR=u.baseR;t.task=u.task;t.tgt=u.tgt;t.cont=u.cont;t.hold=u.hold;t.rtb=u.rtb;t.acd=u.acd;t.refit=u.refit;t.strand=u.strand;t.eng=u.eng;t.landR=u.landR;t.landOk=u.landOk;if(u.auto!==undefined&&u.auto!==null)t.auto=u.auto;if(u.fireAt)t.fireAt=u.fireAt;if(u.xp)t.xp=u.xp;if(u.xship){t.xship=u.xship;t.cargo=u.cargo||[];t.xkey=u.xkey;t.xt=u.xt;t.xland=u.xland;t.xarrived=u.xarrived;t.xhold=u.xhold;}bLabel(t);});
   resShown='';bldSig=null;trdSig=null;drawRes();drawClock();syncSpd();refreshOwn();chooseRegion(-1);fogDirty=true;gmMsg=TX('Yüklendi (duraklatıldı).','Loaded (paused).');
 }
 function gmRender(){

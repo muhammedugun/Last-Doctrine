@@ -42,17 +42,17 @@ function troopPanel(force){
   if(!m||!m.shown){if(!troopEl.hidden){troopEl.hidden=true;troopSig='';}document.body.classList.remove('troopOpen');return;}
   var u=sOf(m),own=m.own===me&&phase==='play',ally=isAlly(m.own),cp=m.cp||1,know=own||ally;
   if(tdSplitFor!==m.id){tdSplitFor=m.id;tdSplitOpen=false;scMsg='';}
-  var sig=[m.id,m.lv,Math.ceil(m.hp),Math.ceil(m.max),cp,own,ally,!!m.dest,!!m.mission,!!m.rtb,!!m.cont,m.task||'',mvId===m.id,fireId===m.id,isAuto(m),!!m.fireAt,selG.join(','),atWar(m.own)?1:0,troopMsg,scMsg,tdSplitOpen,tdSplitN,
-    (m._fight?1:0)+''+(m._hit?1:0)+(m._blk?1:0),m.xship?(m.cargo||[]).length+':'+(m.xcombat?1:0)+':'+(m.xarrived?Math.ceil(m.xhold||0):''):'',m.xp?m.xp.port+'>'+m.xp.landing:''].join('|');
+  var sig=[m.id,m.lv,Math.ceil(m.hp),Math.ceil(m.max),cp,own,ally,!!m.dest,!!m.mission,!!m.rtb,!!m.cont,m.task||'',airSig(m),mvId===m.id,fireId===m.id,isAuto(m),!!m.fireAt,selG.join(','),atWar(m.own)?1:0,troopMsg,scMsg,tdSplitOpen,tdSplitN,
+    (m._fight?1:0)+''+(m._hit?1:0)+(m._blk?1:0),m.xship?(m.cargo||[]).length+':'+(m.xman?1:0)+':'+(m.xcombat?1:0)+':'+(m.xarrived?Math.ceil(m.xhold||0):''):'',m.xp?m.xp.port+'>'+m.xp.landing:''].join('|');
   if(force||sig!==troopSig||troopEl.hidden){
     troopSig=sig;troopEl.innerHTML='';troopEl.hidden=false;document.body.classList.add('troopOpen');
     var cls=u.k==='aircraft'||u.k==='heli'?u.k:(isNavyUnit(m.uid)?'navy':u.k);
     /* 1. action strip above the dock */
     var acts=bk('div',null,'tdActs');
-    if(own&&!m.xship){
+    if(own){
       tdBtn(acts,mvId===m.id?'cancel':'move',mvId===m.id?TX('İptal','Cancel'):TX('Hareket','Move'),function(){
         mvId=mvId===m.id?0:m.id;if(mvId)fireId=0;
-        troopMsg=mvId?(isGroundUnit(m.uid)?TX('Hedef için bir rota çizgisine tıkla (şehir olması gerekmez). Denizi geçmek için denize ya da karşı kıyıya tıkla: nakliye gemisi otomatik gelir.','Click a route line to choose a target (it need not be a city). To cross the sea, click the sea or the far coast: a transport ship is arranged automatically.'):isNavyUnit(m.uid)?TX('Hedef için bir deniz rota çizgisine tıkla.','Click a sea route line to choose a target.'):TX('Hedefi seçmek için haritaya tıkla.','Click the map to choose a target.')):'';
+        troopMsg=mvId?(isGroundUnit(m.uid)?TX('Hedef için bir rota çizgisine tıkla (şehir olması gerekmez). Denizi geçmek için denize ya da karşı kıyıya tıkla: nakliye gemisi otomatik gelir.','Click a route line to choose a target (it need not be a city). To cross the sea, click the sea or the far coast: a transport ship is arranged automatically.')+xpPortHint():m.xship?TX('Gemiyi denizde bir noktaya göndermek için bir deniz rota çizgisine, yükü karaya çıkarmak için bir kıyı eyaletine tıkla.','Click a sea route line to sail there and hold, or a coastal province to land the cargo.'):isNavyUnit(m.uid)?TX('Hedef için bir deniz rota çizgisine tıkla.','Click a sea route line to choose a target.'):TX('Hedefi seçmek için haritaya tıkla.','Click the map to choose a target.')):'';
         canvas.classList.toggle('mv',!!mvId);troopPanel(true);},{on:mvId===m.id});
       if(m.uid==='missile_launcher'){
         tdBtn(acts,fireId===m.id?'cancel':'target',fireId===m.id?TX('Atışı iptal et','Cancel fire'):m.fireAt?TX('Atış emri verildi (iptal için tıkla)','Fire order queued (click to cancel)'):TX('Ateş et: hedef seç','Fire: choose target'),function(){
@@ -77,7 +77,7 @@ function troopPanel(force){
     troopEl.appendChild(hd);
     var body=bk('div',null,'tdBody');
     /* 3. portrait + HP */
-    var pt=bk('div',null,'tdPort'),art=bk('div',null,'tdArt');art.innerHTML=tdI(cls);
+    var pt=bk('div',null,'tdPort'),art=bk('div',null,'tdArt');art.innerHTML=(typeof unitPortrait==='function')?unitPortrait(m.uid,tdI(cls),m.own):tdI(cls);
     var lv=bk('em',TX('Sv.','Lv.')+m.lv+' / '+MAX_LVL);lv.className='tdLv';art.appendChild(lv);
     var dc=bk('i',doctrineName(doctrineOf(m.own)));dc.className='tdDoc';art.appendChild(dc);pt.appendChild(art);
     var hp=bk('div',null,'tdHp'),fl=bk('i');var ratio=Math.max(0,Math.min(1,m.hp/m.max));fl.style.width=(ratio*100).toFixed(1)+'%';fl.className=ratio<.34?'lo':ratio<.67?'mid':'';
@@ -112,7 +112,7 @@ function troopPanel(force){
     info('bolt',TX('Şu Anki Faaliyet','Current Activity'),'troopAct');
     info('pin',TX('Şu Anki Konum','Current Location'),'troopPos');
     var own_=bk('div',null,'tdOwn');own_.textContent=COUNTRIES[m.own].n+(own?TX(' (sen)',' (you)'):ally?TX(' (müttefik)',' (ally)'):atWar(m.own)?TX(' (savaşta)',' (at war)'):'');ac.appendChild(own_);
-    if(m.xship&&know)ac.appendChild(bk('small',TX('Yük: ','Cargo: ')+(m.cargo&&m.cargo.length?xpCargoText(m):TX('boş','empty'))+' · '+TX('Çıkarma: ','Landing: ')+xpName(m.xland)+(m.xarrived&&m.xhold>0?TX(' · yanaşıyor: ',' · approaching: ')+hrs(m.xhold):'')+(m.xcombat?TX(' · ÇATIŞMADA',' · IN COMBAT'):'')));
+    if(m.xship&&know)ac.appendChild(bk('small',TX('Yük: ','Cargo: ')+(m.cargo&&m.cargo.length?xpCargoText(m):TX('boş','empty'))+' · '+TX('Çıkarma: ','Landing: ')+(m.xman?TX('denizde bekliyor','holding at sea'):xpName(m.xland))+(m.xarrived&&m.xhold>0?TX(' · yanaşıyor: ',' · approaching: ')+hrs(m.xhold):'')+(m.xcombat?TX(' · ÇATIŞMADA',' · IN COMBAT'):'')));
     if(m.xp&&know)ac.appendChild(bk('small',TX('Deniz yolculuğu: ','Sea transit: ')+xpName(m.xp.port)+' → '+xpName(m.xp.landing)));
     if(own&&grpMembers().length>1)ac.appendChild(bk('small',TX('Grup: ','Group: ')+grpMembers().length+TX(' birlik seçili · emirler hepsine uygulanır',' units selected · orders apply to all'),'tdMsg'));
     if(troopMsg)ac.appendChild(bk('small',troopMsg,'tdMsg'));

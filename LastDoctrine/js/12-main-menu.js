@@ -2,11 +2,12 @@
    New game -> country select; Continue / Load -> reuses loadGame() from 13-screens.js. Esc in country select returns here. */
 var mmEl=document.createElement('div');mmEl.id='mainMenu';mmEl.setAttribute('role','dialog');mmEl.setAttribute('aria-labelledby','mmTitle');
 document.body.appendChild(mmEl);
+var MM_Z=1.12,MM_X=.68;
 var mmView='home',mmMsg='',SCEN='classic';   /* scenario: 'classic' | 'real2024' (see 22-scenario-2024.js) */
 function mmSaves(){var a=[];[1,2,3].forEach(function(s){var d=null;try{d=JSON.parse(localStorage.getItem('ld_save_'+s));}catch(e){}
   if(d&&typeof COUNTRIES!=='undefined'&&COUNTRIES[d.me])a.push({s:s,d:d});});return a;}
 function mmRender(){
-  var sv=mmSaves(),h='<div class="mmBox"><h1 id="mmTitle">Geoplanetical</h1><p class="mmSub">'+TX('Son Doktrin','The Last Doctrine')+'</p>';
+  var sv=mmSaves(),h='<div class="mmBox"><h1 id="mmTitle"><span>Last</span> Doctrine</h1><p class="mmSub">'+TX('Ulusların kaderi doktrininde saklı','The fate of nations lies in your doctrine')+'</p><i class="mmRule"></i>';
   if(mmView==='home'){
     var last=sv.slice().sort(function(a,b){return b.d.ts-a.d.ts;})[0];
     h+='<div class="mmBtns"><button type="button" class="pri" data-m="new">'+TX('Yeni oyun','New game')+'</button>'
@@ -28,8 +29,12 @@ function mmRender(){
   mmEl.innerHTML=h+'</div>';
   var f=mmEl.querySelector('button:not([disabled])');if(f&&!mmEl.hidden)f.focus({preventScroll:true});
 }
-function mmShow(v){mmView=v||'home';mmMsg='';mmEl.hidden=false;document.body.classList.add('inmenu');mmRender();}
-function mmHide(){mmEl.hidden=true;document.body.classList.remove('inmenu');}
+function mmRandomView(){   /* start the backdrop globe over a random country each time the menu opens */
+  try{var A=(ANCH&&ANCH.length?ANCH:labelAnchors()).filter(function(a){return a&&isFinite(a.lon)&&isFinite(a.lat)&&a.area>20000;});
+    if(!A.length)return;var a=A[Math.floor(Math.random()*A.length)];
+    spin.rotation.y=-Math.PI/2-a.lon*.017453293;MM_X=Math.max(-1.1,Math.min(1.1,a.lat*.017453293));pivot.rotation.x=MM_X;fly=null;}catch(e){}}
+function mmShow(v){mmView=v||'home';mmRandomView();mmMsg='';mmEl.hidden=false;document.body.classList.add('inmenu');mmRender();}
+function mmHide(){mmEl.hidden=true;document.body.classList.remove('inmenu');if(phase==='select')fly={y:spin.rotation.y,x:pivot.rotation.x,z:2.4};}
 function mmLoad(s){
   loadGame(s);
   if(phase==='play'){mmHide();}else{mmMsg=TX('Kayıt yüklenemedi.','Could not load save.');mmRender();}
@@ -58,6 +63,16 @@ window.addEventListener('keydown',function(e){
     scClose(gmM.o);if(phase==='play')document.getElementById('meChange').click();mmShow();},true);})();
 /* language change re-renders */
 var _mmLR=langRefresh;langRefresh=function(){_mmLR();if(!mmEl.hidden)mmRender();};
-/* slow idle rotation behind the menu */
-(function spinIdle(){requestAnimationFrame(spinIdle);if(!mmEl.hidden&&!document.hidden)spin.rotation.y+=.0014;})();
+/* close-up globe behind the menu: eases to a zoomed view and rotates slowly */
+(function spinIdle(){requestAnimationFrame(spinIdle);if(mmEl.hidden||document.hidden)return;
+  var calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(!calm)spin.rotation.y+=.0002;
+  camera.position.z+=(MM_Z-camera.position.z)*.04;pivot.rotation.x+=(MM_X-pivot.rotation.x)*.04;})();
 mmShow();
+
+/* backdrop: soft nebula tint + vignette over the zoomed-in globe */
+(function(){
+  var bg=document.createElement('div');bg.id='mmBg';bg.setAttribute('aria-hidden','true');
+  bg.innerHTML='<div class="mmNeb"></div><div class="mmVig"></div><i class="mmFoot"></i>';
+  document.body.insertBefore(bg,mmEl);
+})();

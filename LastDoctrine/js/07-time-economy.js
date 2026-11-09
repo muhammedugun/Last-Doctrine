@@ -51,12 +51,12 @@ var COASTAL=WORLD.r.map(function(){return false;});
 if(window.SEA_DATA&&SEA_DATA.nc)SEA_DATA.nc.forEach(function(r){COASTAL[r]=false;});
 function allowed(r,b){return !(b.mainOnly&&!PROV[r].main)&&!(b.coast&&!COASTAL[r]);}
 /* cost of reaching level L (1 = build, 2 and 3 = upgrades) is the base cost x L */
-var ECO={money:0,mat:0,rp:0,man:0},ECO_START={moneyHours:100,mat:10000,rp:500,manShare:.5},bldSig=null;
+var ECO={money:0,mat:0,rp:0,man:0},ECO_START={moneyHours:40,mat:3500,rp:250,manShare:.35},bldSig=null;
 /* ================= APPENDIX A: economy table (VALUES ARE PLACEHOLDERS, change them here) =================
    Tax income (Money/game hour) = province population (millions) x the country's income coefficient x taxMultiplier
    Income group = World Bank thresholds (approximate, $) for GDP per capita (GDP / population). */
 var ECON={
-  taxMultiplier:2,
+  taxMultiplier:1.2,
   incomeGroups:[
     {name:'Düşük gelirli',max:1145,k:.3},
     {name:'Alt-orta gelirli',max:4515,k:.6},
@@ -67,7 +67,7 @@ var ECON={
        Gain_A = baseGain + (E_A+E_B) x k_A x (1 + relationBonus),   k_A = k0 x (0.5 + E_A/(E_A+E_B))
      E = the country's weekly tax income. relationBonus = max(0, relation points)/100, at most relationBonusMax.
      The gain from a single agreement cannot exceed capRatio times the country's own weekly tax income. */
-  baseGain:500,k0:.01,relationBonusMax:.5,capRatio:.1,
+  baseGain:300,k0:.008,relationBonusMax:.5,capRatio:.1,
   weekHours:168,
   /* ONE shared threshold table (the agreement limit and the research slot use the same structure, PLACEHOLDER; research: 2 base slots, 3rd at 3, 4th at 6, 5th at 10 main provinces):
      base = number of unconditional first slots, needs[i] = number of main provinces required for slot (base+i+1), max = upper limit.
@@ -217,7 +217,7 @@ function renderTrade(force){
 }
 /* manpower is a stock spent on military units. Cap = total population (millions) x 10; it refills MAN_REGEN of the cap every game hour (about 42 days from empty).
    A country's population is shared out over its provinces by VP weight and travels with a province when it changes hands, so conquest raises the cap. War losses never reduce population. */
-var MAN_CAP_PER_M=10,MAN_REGEN=.001,PPOP=null,POP_W_MAIN=3,POP_W_SIDE=1;   /* no city data: country population is split over provinces by weight main 3 / side 1 (Appendix A.7) */
+var MAN_CAP_PER_M=8,MAN_REGEN=.0006,PPOP=null,POP_W_MAIN=3,POP_W_SIDE=1;   /* no city data: country population is split over provinces by weight main 3 / side 1 (Appendix A.7) */
 function provPop(r){
   if(!PPOP){PPOP=WORLD.r.map(function(rg,i){var ci=rg.c,tot=0;var pw=function(q){return PROV[q].main?POP_W_MAIN:POP_W_SIDE;};REG_OF[ci].forEach(function(q){tot+=pw(q);});return tot>0?COUNTRIES[ci].p*pw(i)/tot:0;});}
   return PPOP[r];

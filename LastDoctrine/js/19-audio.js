@@ -303,7 +303,7 @@ function drawMp(){
   mPlayB.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[k]+'</svg>';
   mPlayB.setAttribute('data-i18n-aria',l);mPlayB.setAttribute('data-i18n-title',l);mPlayB.setAttribute('aria-label',L);mPlayB.title=L;
   mPlayB.setAttribute('aria-pressed',p);
-  var n=MUSIC.now();mTitle.textContent=p?(saved?saved.tr.name:''):(n||'');mTitle.title=mTitle.textContent;
+  var n=MUSIC.now();mTitle.textContent=p?(saved?saved.tr.name:''):(n||'');mTitle.title=mTitle.textContent;mp.title=mTitle.textContent;
 }
 function mact(fn){return function(){init();resume();fn();save();drawMp();};}
 mp.querySelector('#mPrevB').onclick=mact(function(){MUSIC.prev();});
