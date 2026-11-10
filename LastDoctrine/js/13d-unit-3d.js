@@ -1,6 +1,3 @@
-/* ---------- 3D-LOOK UNIT FIGURES ----------
-   Replaces the flat badge icons ON THE MAP with shaded, model-like figures (soldier, truck, tank, jet, ship...) that stand on a ground shadow,
-   with a small team-colour flag (colour from the me/al/en/ne class via --uf). Menu/production icons (unitIcon) are untouched. */
 var unitFig;
 (function(){
   var d=document.createElementNS('http://www.w3.org/2000/svg','svg');

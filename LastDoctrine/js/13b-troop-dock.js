@@ -1,8 +1,3 @@
-/* ---------- Selected troop dock (bottom-centre, reference-game style) ----------
-   Replaces troopPanel (04-units.js + 13-screens.js extras).
-   Layout:  [action icons]
-            title bar (name | class)                                   [x]
-            portrait + HP | stat icons | component slots | activity / location        */
 var TD_ICO={
   infantry:'<circle cx="12" cy="6" r="3"/><path d="M12 9v6M7 21l5-6 5 6M6 12l6-2 6 2"/>',
   armor:'<rect x="3" y="13" width="18" height="5" rx="2.5"/><path d="M7 13v-3h7l3 3M13 10l8-3"/>',
@@ -28,7 +23,6 @@ var TD_ICO={
 };
 function tdI(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(TD_ICO[k]||'')+'</svg>';}
 function tdMax(a){var v=0;(a||[]).forEach(function(x){if(x>v)v=x;});return v;}
-/* tooltip text: per target class values (zeros left out) */
 function tdTip(arr){return TARGETS.map(function(t,i){return arr[i]?t.n+': '+fmtKm(Math.round(arr[i]*10)/10):'';}).filter(Boolean).join('\n');}
 var tdSplitN=1,tdSplitOpen=false,tdSplitFor=0;
 function tdBtn(parent,ico,label,fn,opt){
@@ -47,7 +41,6 @@ function troopPanel(force){
   if(force||sig!==troopSig||troopEl.hidden){
     troopSig=sig;troopEl.innerHTML='';troopEl.hidden=false;document.body.classList.add('troopOpen');
     var cls=u.k==='aircraft'||u.k==='heli'?u.k:(isNavyUnit(m.uid)?'navy':u.k);
-    /* 1. action strip above the dock */
     var acts=bk('div',null,'tdActs');
     if(own){
       tdBtn(acts,mvId===m.id?'cancel':'move',mvId===m.id?TX('İptal','Cancel'):TX('Hareket','Move'),function(){
@@ -70,20 +63,17 @@ function troopPanel(force){
     }
     tdBtn(acts,'stats',TX('İstatistik','Stats'),function(){stOpen(m.uid);});
     troopEl.appendChild(acts);
-    /* 2. title bar */
     var hd=bk('div',null,'tdHead');
     hd.appendChild(bk('b',unitName(m.uid,m.lv,m.own).toUpperCase()));hd.appendChild(bk('span',u.n+' · '+unitClass(u)));
     var x=bk('button','×');x.type='button';x.id='troopX';x.className='tdX';x.setAttribute('aria-label',t('close'));x.addEventListener('click',function(){selectUnit(0);});hd.appendChild(x);
     troopEl.appendChild(hd);
     var body=bk('div',null,'tdBody');
-    /* 3. portrait + HP */
     var pt=bk('div',null,'tdPort'),art=bk('div',null,'tdArt');art.innerHTML=(typeof unitPortrait==='function')?unitPortrait(m.uid,tdI(cls),m.own):tdI(cls);
     var lv=bk('em',TX('Sv.','Lv.')+m.lv+' / '+MAX_LVL);lv.className='tdLv';art.appendChild(lv);
     var dc=bk('i',doctrineName(doctrineOf(m.own)));dc.className='tdDoc';art.appendChild(dc);pt.appendChild(art);
     var hp=bk('div',null,'tdHp'),fl=bk('i');var ratio=Math.max(0,Math.min(1,m.hp/m.max));fl.style.width=(ratio*100).toFixed(1)+'%';fl.className=ratio<.34?'lo':ratio<.67?'mid':'';
     hp.appendChild(fl);hp.appendChild(bk('b',know?fmtN(m.hp)+'/'+fmtN(m.max)+' HP':Math.round(ratio*100)+'%'));pt.appendChild(hp);
     body.appendChild(pt);
-    /* 4. stat column */
     var st=bk('div',null,'tdStats');
     function stat(ico,val,tip){var r=bk('div',null,'tdSt');r.title=tip||'';r.innerHTML=tdI(ico)+'<b>'+val+'</b>';st.appendChild(r);}
     stat('speed',fmtKm(u.sp),TX('Hız (km/sa)','Speed (km/h)'));
@@ -92,7 +82,6 @@ function troopPanel(force){
     stat('range',u.k==='heli'?'∞':fmtKm(u.k==='aircraft'?(u.mr||0):u.ar),u.k==='aircraft'?TX('Menzil (üsten, km)','Range from base (km)'):u.k==='heli'?TX('Menzil: sınırsız · pistsiz','Range: unlimited · no base needed'):TX('Saldırı menzili (km)','Attack range (km)'));
     stat('sight',fmtKm(u.vr),TX('Görüş (km)','Sight (km)')+' · '+fireName(u));
     body.appendChild(st);
-    /* 5. component slots */
     var sl=bk('div',null,'tdSlots'),SL=12,shown=Math.min(cp,SL);
     if(cp===1){var s1=bk('div',null,'tdSlot full');s1.innerHTML=tdI(cls);s1.title=unitName(m.uid,m.lv,m.own);sl.appendChild(s1);}
     else{var s2=bk('div',null,'tdSlot full');s2.innerHTML=tdI(cls)+'<small>×'+cp+'</small>';s2.title=TX('Bileşen sayısı: ','Components: ')+cp;sl.appendChild(s2);}
@@ -106,7 +95,6 @@ function troopPanel(force){
       sp.appendChild(lab);sp.appendChild(rg);sp.appendChild(ok);sl.appendChild(sp);
     }
     body.appendChild(sl);
-    /* 6. activity / location */
     var ac=bk('div',null,'tdInfo');
     function info(ico,title,id){var r=bk('div',null,'tdRow');r.innerHTML=tdI(ico)+'<div><span>'+title+'</span><b'+(id?' id="'+id+'"':'')+'></b></div>';ac.appendChild(r);return r;}
     info('bolt',TX('Şu Anki Faaliyet','Current Activity'),'troopAct');
@@ -120,7 +108,6 @@ function troopPanel(force){
     body.appendChild(ac);
     troopEl.appendChild(body);
   }
-  /* live text (updated in place) */
   var pe=document.getElementById('troopPos'),ae=document.getElementById('troopAct');
   if(pe||ae){
     var act='',loc='';

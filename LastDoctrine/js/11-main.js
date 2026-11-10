@@ -1,5 +1,4 @@
 applyEnNames();
-/* ---------- go ---------- */
 setTimeout(function(){
   try{build(makeTextures());}catch(err){loadEl.textContent=t('buildFail')+err.message;return;}
   loadEl.classList.add('off');
@@ -14,7 +13,7 @@ setTimeout(function(){
     if(regMat){var bd=ss(BORDER_ZOOM[0],BORDER_ZOOM[1],camera.position.z);regMat.uniforms.uA.value=BORDER_A*bd;regMat.visible=bd>.003;}
     if(fogDirty)fogDraw();
     satFrame();
-    if(typeof cfxCamPre==='function')cfxCamPre();   /* shake / zoom punch / province wipe (21b-world-fx.js): applied only around this frame's render + overlays */
+    if(typeof cfxCamPre==='function')cfxCamPre();
     renderer.render(scene,camera);
     tickTime();updateLabels();unitsDraw();troopPanel();hudTick();
     if(typeof juiceFrame==='function')juiceFrame();
@@ -22,7 +21,6 @@ setTimeout(function(){
   })();
 },60);
 
-/* re-render open panels and cached text after a language change */
 function langRefresh(){
   try{
     STATS_C={};troopSig='';bldSig=null;trdSig=null;resShown='';

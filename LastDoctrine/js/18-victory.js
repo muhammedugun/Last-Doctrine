@@ -1,9 +1,3 @@
-/* ---------- Victory condition (update "Victory Condition") ----------
-   The player wins on reaching the target victory points:  Target = min(starting score x 4, 35% of the world's total victory points).
-   - Starting score = VP of the country's ORIGINAL provinces (REG_OF, never changes), so the target is fixed for the whole game and needs no save data.
-   - World total = sum of all province VP (fixed values: main 5 / side 1), calculated once when the map is generated (this file load).
-   - Checked every time ownership changes (refreshOwn). Stops the clock and shows a victory window: New game / Keep playing (no second trigger).
-   - HUD: "Victory points: owned / target". Console: GP.victory() -> {start,target,world,have,cap}. Constants: VICT. */
 var VICT={mult:4,worldShare:.35,won:false};
 var WORLD_VP=PROV.reduce(function(s,p){return s+p.vp;},0);
 function startVp(ci){var t=0;REG_OF[ci].forEach(function(r){t+=PROV[r].vp;});return t;}

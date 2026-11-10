@@ -1,7 +1,5 @@
-/* Last Doctrine boot: shared DOM handles + Three.js guard */
 var loadEl=document.getElementById('load'),hintEl=document.getElementById('hint');
 if(!window.THREE){loadEl.textContent=t('threeFail');throw new Error(t('threeFail'));}
-/* settings menu */
 var setEl=document.getElementById('settings'),langOpts=document.getElementById('langOpts');
 function onLangChange(){
   langOpts.innerHTML='';

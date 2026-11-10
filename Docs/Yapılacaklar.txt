@@ -1,6 +1,27 @@
+BÜYÜK İŞLER
 -Oyunda hem tek oyunculu mod hem de çok oyunculu mod olacak. Şuan zaten tek oyunculu mod var. Çok oyunculu modu da ekle. Çok oyunculu mod peer to peer mantığında olacak yani bir oyuncu bir host olarak bir oda açacak, arkadaşı da onun odasına girecek ve sonra host oyunu başlatacak.
 -2024 gerçek dünya senaryosu modunda yapay zekalar savaşta olan bir müttefiğine körü körüne yardım etmeyecek. Ülkelerin gerçek dünyadaki kimi kişilikleri olacak ve buna göre kararlar verecekler. Örneğin gerçek dünyada Türkiye NATO birliğinde ama NATO müttefikleri her konuda Türkiye ile aynı fikirde değil, mesela Türkiye israile savaş açarsa NATO birlikleri körü körüne Türkiyeye yardım etmeyecek. Oyunda da buna benzer şeyler olsun istiyorum, yani düz mantık bir yapay zeka yerine çok daha akıllı bir yapay zeka sistemi olmalı.
--Oyunun şuanki görsel stilini beğenmiyorum, bu oyuna nasıl bir tema ve görsel stil uygun olur?
--Denize kıyısı olan ülkelerde başlangıçta en az bir eyalette liman olsun, liman sayısı ülkenin büyüklüğüne göre olsun. Küçük ülkelerde 1 tane orta ülkelerde 2 tane, büyük ülkelerde 3 tane olsun. Ayrıca bir istisna olarak tüm adalarda en az 1 tane liman olsun.
--Nedense kara birliğini sadece başka bir kıyıya gönderebiliyorum ama denize gönderemiyorum
--Helikopterler uçaklara saldıramasın, helikopterler sadece kara ve deniz birliklerine saldırabilsin.
+-Oyunun şuanki görsel stilini beğenmiyorum, oyunun görsel stili değiştirilecek.
+-https://wiki.conflictnations.com/ claude bu siteye bakıp conflict of nations oyunu ile bizim oyunumuz arasındaki farkları tespit etsin.
+-Bu oyunun arayüzü çok karmaşık, nasıl daha iyi hale getirebiliriz?
+-Claude bu oyunun nasıl bir oyun olduğunu inceleyip gdd dosyasını çıkartsın. Çıkartılan gdd dosyası daha sonra başka bir sohbette claudeye verilip oyun nasıl geliştirilebilir diye sorulacak. Gdd'ye yeni eklenen ya da değiştirilen şeyler [YENİ] ibaresi ile belirtilecek.
+
+
+KÜÇÜK İŞLER
+-Oyunun kodlarında şuanda yorum satırları yok. Oyunun kodlarına gerekli yerlere yorum satırları ekle ama yorum satırı miktarını minimumda tut çünkü bu proje üzerinde çalışırken ücretsiz claude planını kullanıyorum. Bu yorum satırlarını claude için yazıyoruz. Hiç yorum satırı olmaması muhtemelen claude için kötü bir şey çünkü neyin ne yaptığını bilmesi için tek tek kodları okuyacak ama yorum satıları çok ayrıntılı olursa da muhtemelen bu da claude için kötü bir şey çünkü çok ayrıntılı yorum satırı çok okuma demek ve çok okuma da limitlerin çabucak bitmesi demek 
+
+-Bu bir grand strategy oyunu ve strateji oyunlarında olmazsa olmaz şey dengedir. Eğer ki oyun denge konusunda iyi değilse eğlenceli de olmaz bu yüzden oyunun denge konusunda ne durumda olduğunu ve olası sorunları tespit et.
+Main problems regarding the game's balance
+
+Basic infantry beats everything per cost. It has about 159 HP per 1,000 cost, against 42 for a tank. In equal-cost duels it wins against every ground unit, including tanks (about 93% of its force survives). The cause is the damage formula A²/(A+D) combined with unlimited merging: attack and HP add linearly, so numbers win. A tank costs about 11 times more than infantry, which makes it a trap, and the research tiers for expensive units lose most of their value.
+Level scaling is too generous. Lv3 costs 1.5× but gives 1.5× HP, 1.5× attack and 1.5× defence, which is roughly 2.25× combat value. Upgrading is always the right choice, so the tech gap will decide wars.
+Air power is unusable against air defence. An air defence unit costs 2,160, reaches 150 km and has attack 6–7 against aircraft. It beats fighters, ground-support aircraft, bombers and UAVs at equal cost. Fighters (3,645) and bombers (6,075, the worst damage per cost of any unit) don’t pay off.
+Navy is weak. Naval units deal about 0.7 damage per 1,000 cost, versus 1.5 to 6 for most ground units. Submarines only hit ships and subs.
+Missile launchers may be too strong. Lv3 has 1,500 km range, cannot be intercepted and does area damage, which hits very hard on its own.
+Snowballing and victory conditions.
+Capture takes a fixed 24h (main province) or 12h (side province) regardless of force size, so one cheap infantry unit can take a 5-VP province.
+Conquered population raises your manpower cap and tax.
+The victory target is min(4× starting VP, 35% of world VP), so small nations need far fewer absolute points than large ones.
+Tank destroyers are the one good counter. They beat tanks in cost-efficiency, but infantry still beats them.
+
+Resolve the problems

@@ -1,6 +1,5 @@
 
-var WORLD=window.WORLD_DATA; /* data lives in js/data/world.js */
-/* map data is stored as shared, delta-encoded arcs (Natural Earth admin-1, dissolved to realistic first-level units) */
+var WORLD=window.WORLD_DATA;
 (function(){
   var A=WORLD.a.map(function(f){var o=new Array(f.length),x=0,y=0;for(var i=0;i<f.length;i+=2){x+=f[i];y+=f[i+1];o[i]=x;o[i+1]=y;}return o;});
   function seg(id){if(id>=0)return A[id];var a=A[~id],n=a.length,o=new Array(n);for(var i=0;i<n;i+=2){o[i]=a[n-2-i];o[i+1]=a[n-1-i];}return o;}
@@ -27,7 +26,6 @@ WORLD.r.forEach(function(rg){var b=[1e9,1e9,-1e9,-1e9];
     for(var i=0;i<g.length;i+=2){if(g[i]<b[0])b[0]=g[i];if(g[i+1]<b[1])b[1]=g[i+1];if(g[i]>b[2])b[2]=g[i];if(g[i+1]>b[3])b[3]=g[i+1];}});
   rg.b=b;});
 
-/* political map: every country gets its own colour; neighbours are kept as different as possible */
 function countryColors(){
   var n=COUNTRIES.length,adj=[],i;for(i=0;i<n;i++)adj.push({});
   WORLD.kp.forEach(function(p){if(p[0]<0||p[1]<0)return;var a=WORLD.r[p[0]].c,b=WORLD.r[p[1]].c;if(a!==b){adj[a][b]=1;adj[b][a]=1;}});
@@ -60,7 +58,6 @@ function makeTextures(){
   DAYX=x;DAYW=W;COLS=cols;return{day:c};
 }
 
-/* borders from Natural Earth admin-1: thin lines between regions, stronger lines for countries and coasts */
 function chainPositions(chains,R){
   var pos=[],DR=.017453293;
   function V(lo,la){var c=Math.cos(la*DR);return[c*Math.cos(lo*DR)*R,Math.sin(la*DR)*R,-c*Math.sin(lo*DR)*R];}
@@ -90,19 +87,17 @@ function thickLines(geo,rgb,alpha,floor,order){
   return g;
 }
 var regMat=null,ctyMat=null,ctyGrp=null,BORDER_A=.44;
-/* zoom gates (camera distance, bigger = further out): province borders and main-province names appear only when zoomed in; tweak to taste */
 var BORDER_ZOOM=[2.6,2.2],PLABEL_ZOOM=[2.4,2.0];
 function makeBorders(){
   var grp=new THREE.Group();
   function mk(ch,R,mat){var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(chainPositions(ch,R),3));return new THREE.LineSegments(geo,mat);}
   regMat=lineMat([.04,.08,.14],.35,1);
-  grp.add(mk(WORLD.b,1.0032,regMat));
-  var kg=new THREE.BufferGeometry();kg.setAttribute('position',new THREE.BufferAttribute(chainPositions(WORLD.k,1.0036),3));
+  grp.add(mk(WORLD.b,1.0004,regMat));
+  var kg=new THREE.BufferGeometry();kg.setAttribute('position',new THREE.BufferAttribute(chainPositions(WORLD.k,1.0005),3));
   ctyGrp=thickLines(kg,[.03,.06,.11],.9,1,1);grp.add(ctyGrp);
   return grp;
 }
 
-/* picking: which country contains this lon/lat */
 function inRing(g,X,Y){var c=false,n=g.length/2;
   for(var i=0,j=n-1;i<n;j=i++){var xi=g[i*2],yi=g[i*2+1],xj=g[j*2],yj=g[j*2+1];
     if((yi>Y)!==(yj>Y)&&X<(xj-xi)*(Y-yi)/(yj-yi)+xi)c=!c;}
@@ -119,7 +114,6 @@ function findCountry(lon,lat){
   return -1;
 }
 
-/* findRegion: regions are bucketed by bounding box into 2-degree cells (built lazily); a lookup only tests the regions of one cell, in region order (same result as a full scan) */
 var FR_B=null;
 function frBuild(){
   FR_B={};
@@ -139,7 +133,6 @@ function findRegion(lon,lat){
   return -1;
 }
 
-/* highlight map: red = selected, green = hovered (read by the earth shader) */
 var HW=2048,HH=1024,hiC=document.createElement('canvas');hiC.width=HW;hiC.height=HH;
 var hiX=hiC.getContext('2d');hiX.fillStyle='#000';hiX.fillRect(0,0,HW,HH);
 var hiTex=new THREE.CanvasTexture(hiC),earthMesh=null;

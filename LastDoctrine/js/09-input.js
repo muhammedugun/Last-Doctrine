@@ -1,7 +1,6 @@
 document.getElementById('cClose').addEventListener('click',function(){choose(-1);});
 window.addEventListener('keydown',function(e){if(e.key==='Escape'){selectUnit(0);choose(-1);}});
 
-/* AREA SELECTION: hold Shift and drag a rectangle on the map to select all your own troops whose icons are inside it (Shift+Ctrl adds to the current group). */
 var mq=null,mqEl=document.createElement('div');mqEl.id='mq';mqEl.hidden=true;document.body.appendChild(mqEl);
 function mqDraw(){var x=Math.min(mq.x0,mq.x1),y=Math.min(mq.y0,mq.y1);mqEl.style.cssText='left:'+x+'px;top:'+y+'px;width:'+Math.abs(mq.x1-mq.x0)+'px;height:'+Math.abs(mq.y1-mq.y0)+'px';mqEl.hidden=false;}
 function mqEnd(apply,add){
@@ -44,10 +43,8 @@ function up(e){
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
 function onWheel(e){e.preventDefault();fly=null;touch();zoomAt(Math.exp(e.deltaY*.0012),e.clientX,e.clientY);}
 canvas.addEventListener('wheel',onWheel,{passive:false});
-/* unit icons are DOM overlays: forward wheel to the map so zooming works while the cursor is over a unit */
 document.getElementById('units').addEventListener('wheel',onWheel,{passive:false});
 
 function resize(){var w=window.innerWidth,h=window.innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();LINE_RES.value.set(w,h);}
 window.addEventListener('resize',resize);resize();
 
-/* country name labels: HTML overlay, projected onto the globe every frame */

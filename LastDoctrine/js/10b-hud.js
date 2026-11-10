@@ -1,4 +1,3 @@
-/* ---------- HUD: province panel (bottom), cities list (right edge), map controls ---------- */
 var provEl=document.getElementById('prov'),provDrawer=document.getElementById('provDrawer'),pName=document.getElementById('pName'),pType=document.getElementById('pType'),pOwner=document.getElementById('pOwner'),
     pInfo=document.getElementById('pInfo'),pSlots=document.getElementById('pSlots'),pProd=document.getElementById('pProd'),
     citiesEl=document.getElementById('cities'),citiesList=document.getElementById('citiesList'),citiesN=document.getElementById('citiesN'),queueN=document.getElementById('queueN'),citiesSortEl=document.getElementById('citiesSort'),citiesDirEl=document.getElementById('citiesDir'),
@@ -19,7 +18,6 @@ function ico(id){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
 function bOf(id){return BUILDINGS.find(function(x){return x.id===id;});}
 function pips(l){var h='';for(var i=1;i<=MAX_LVL;i++)h+='<b'+(i<=l?' class="on"':'')+'></b>';return '<span class="pips">'+h+'</span>';}
 function pct(v){return Math.max(0,Math.min(100,v*100));}
-/* dynamic values (progress bar width + remaining time) are written in place so buttons are not rebuilt every tick */
 function dynRow(dyn,k,p,txt){dyn.push({k:k,p:p,t:txt});}
 function applyDyn(root,dyn){
   dyn.forEach(function(d){
@@ -29,19 +27,17 @@ function applyDyn(root,dyn){
   });
 }
 function prodLine(label,k,dyn,p,txt){dynRow(dyn,k,p,txt);return '<div class="pr"><span class="pl">'+label+'</span><span class="pt" data-t="'+k+'"></span><span class="pb"><u data-b="'+k+'"></u></span></div>';}
-/* active work of a province: construction + unit queues */
 function workOf(r,dyn,pre){
   var pv=PROV[r],lines=[];
   pv.buildings.forEach(function(o){
-    if(!o.q.length)return;var u=unitOf(o.q[0].u),rem=Math.max(0,(u.t-o.p)/(lvlMult(o.l)*eff(r)));
-    lines.push({cls:'prd',html:prodLine(esc(unitName(u.id,o.q[0].lv||1,me))+' ('+TX('Sv.','Lv.')+(o.q[0].lv||1)+')'+(o.q.length>1?' <em>+'+(o.q.length-1)+'</em>':''),pre+'q'+o.t,dyn,o.p/u.t,hrs(rem)),label:esc(u.n),k:pre+'q'+o.t,txt:TX('Üretim: ','Producing: ')});
+    if(!o.q.length)return;var u=unitOf(o.q[0].u),rem=Math.max(0,(unitTime(u,o.q[0].lv)-o.p)/(lvlMult(o.l)*eff(r)));
+    lines.push({cls:'prd',html:prodLine(esc(unitName(u.id,o.q[0].lv||1,me))+' ('+TX('Sv.','Lv.')+(o.q[0].lv||1)+')'+(o.q.length>1?' <em>+'+(o.q.length-1)+'</em>':''),pre+'q'+o.t,dyn,o.p/unitTime(u,o.q[0].lv),hrs(rem)),label:esc(u.n),k:pre+'q'+o.t,txt:TX('Üretim: ','Producing: ')});
   });
   pv.cons.forEach(function(c){var b=bOf(c.t);
     lines.push({cls:'bld',html:prodLine(esc(b.n)+' · '+(c.to===1?TX('inşaat','construction'):TX('yükseltme → Sv.','upgrade → Lv.')+c.to),pre+'c'+c.t,dyn,1-c.left/c.tot,hrs(c.left)),label:esc(b.n),k:pre+'c'+c.t,txt:(c.to===1?TX('İnşaat: ','Building: '):TX('Yükseltme: ','Upgrade: '))});});
   return lines;
 }
-/* ---------- bottom province panel ---------- */
-var provHeld=false;   /* pointer held on the panel: do not rebuild its buttons mid-click */
+var provHeld=false;
 function renderProv(force){
   var r=selIdx;
   if(phase!=='play'||me<0||r<0){provEl.hidden=true;return;}
@@ -53,12 +49,10 @@ function renderProv(force){
   if(pType.textContent!==tg)pType.textContent=tg;pType.className='tag'+(seen&&pv.main?' main':'');
   var ow=COUNTRIES[ci].n+(own?TX(' (senin ülken)',' (your country)'):ally?TX(' (müttefik)',' (ally)'):atWar(ci)?TX(' (savaşta)',' (at war)'):'');
   if(pOwner.textContent!==ow)pOwner.textContent=ow;
-  /* info */
   function ir(a,b){return '<div class="ir"><span>'+a+'</span><b>'+b+'</b></div>';}
   var info=ir(TX('Zafer puanı','Victory points'),seen?pv.vp:unk)+ir(TX('Nüfus','Population'),seen?fmtPop(provPop(r)):unk)
     +(own?ir(TX('Vergi','Tax'),'+'+f1(provTax(r,ci))+TX('/sa','/h'))+ir(TX('Bina slotu','Building slots'),usedSlots(pv)+' / '+pv.slots):ir(TX('Bina slotu','Building slots'),seen?pv.slots:unk))
     +ir(TX('Ele geçirme','Capture'),seen?(pv.capT?Math.floor(pv.capT.h)+' / ':'')+capTime(r)+TX(' sa',' h'):unk)+(seen&&pv.capT?'<div class="pb capbar'+(isAlly(pv.capT.by)?'':' foe')+'"><u style="width:'+Math.min(100,Math.round(100*pv.capT.h/capTime(r)))+'%"></u></div>':'')+ir(TX('Kıyı','Coast'),seen?(COASTAL[r]?TX('Evet','Yes'):TX('Hayır','No')):unk);
-  /* slots */
   var sl='';
   if(own){
     pv.buildings.forEach(function(o){var b=bOf(o.t),up=consOf(r,o.t);
@@ -70,7 +64,6 @@ function renderProv(force){
     for(var i=usedSlots(pv);i<pv.slots;i++)sl+='<button type="button" class="slot empty" data-open="1" title="'+TX('Bina kur','Construct')+'"><span class="plus">+</span></button>';
   }else if(seen){for(var j=0;j<pv.slots;j++)sl+='<div class="slot locked"><span class="plus">?</span></div>';}
   else sl='<div class="dim">'+unk+'</div>';
-  /* production */
   var pr='';
   if(own){
     var wk=workOf(r,dyn,'p');
@@ -92,15 +85,13 @@ provEl.addEventListener('click',function(e){
   provSig='';renderProv(true);renderBuild(true);renderTrade(true);
 });
 document.getElementById('provClose').addEventListener('click',function(){choose(-1);});
-/* ---------- cities list ---------- */
 function flyProv(r){
   var a=REGA[r]||(REGA[r]=anchorInside(r,anchorOf(WORLD.r[r].p,WORLD.r[r].b)));
   fly={y:-Math.PI/2-a.lon*DR_,x:Math.max(-1.3,Math.min(1.3,a.lat*DR_)),z:Math.min(camera.position.z,1.7)};touch();
 }
 var ctTab='list',ctSort='type',ctAsc=true;
-citiesSortEl.value=ctSort;   /* default sorting: by type (main provinces first) */
+citiesSortEl.value=ctSort;
 var CT_RES={money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/>',mat:'<path d="M3 8l9-4 9 4v8l-9 4-9-4zM3 8l9 4 9-4M12 12v8"/>',rp:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8"/>'};
-/* hourly yield of one province: tax + what its production buildings make (level multiplier, conquest penalty) */
 function ctYield(r){var pv=PROV[r],e=eff(r),o={money:provTax(r,me),mat:0,rp:0};pv.buildings.forEach(function(x){var b=bOf(x.t);if(b&&b.out)o[b.out]+=bRate(b,x.l)*e;});return o;}
 function ctNum(v){return v>=1e4?(v/1e3).toFixed(1).replace(/\.0$/,'')+'k':v>=100?Math.round(v)+'':(Math.round(v*10)/10)+'';}
 function ctChips(r){var y=ctYield(r);return ['money','mat','rp'].filter(function(k){return y[k]>0;}).map(function(k){return '<span class="cy '+k+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+CT_RES[k]+'</svg>+'+ctNum(y[k])+'</span>';}).join('');}
@@ -145,12 +136,10 @@ document.getElementById('citiesTabs').addEventListener('click',function(e){var t
 citiesSortEl.addEventListener('change',function(){ctSort=this.value;renderCities(true);});
 citiesDirEl.addEventListener('click',function(){ctAsc=!ctAsc;this.classList.toggle('desc',!ctAsc);this.title=ctAsc?'A→Z':'Z→A';renderCities(true);});
 document.getElementById('citiesTab').addEventListener('click',function(){var on=!citiesEl.classList.contains('open');citiesEl.classList.toggle('open',on);document.body.classList.toggle('citiesOpen',on);this.setAttribute('aria-expanded',on);});
-/* ---------- map controls ---------- */
 function zoomBy(f){touch();fly={y:spin.rotation.y,x:pivot.rotation.x,z:Math.min(ZMAX,Math.max(ZMIN,camera.position.z*f))};}
 document.getElementById('zIn').addEventListener('click',function(){zoomBy(1/1.45);this.blur();});
 document.getElementById('zOut').addEventListener('click',function(){zoomBy(1.45);this.blur();});
 document.getElementById('zFit').addEventListener('click',function(){if(phase==='play'&&me>=0)flyTo(me);this.blur();});
-/* ---------- per-frame (throttled) ---------- */
 function hudTick(){
   var now=performance.now();if(now-hudLast<200)return;hudLast=now;
   var play=phase==='play'&&me>=0;

@@ -1,14 +1,9 @@
-/* ---------- MOVE PREVIEW ----------
-   While a troop is in move mode the route network is NOT shown. The player only sees the route from the troop to the cursor
-   (the same path the move order would take). Ordering / pathfinding logic is unchanged: the preview uses the same planners
-   (routePlan / seaPlan) and the same click-target rules (groundClickTarget / seaSnap) without issuing any order. */
 var MVP={x:-1,y:-1,dirty:false,pts:null,id:0,at:0};
 function mvpMove(e){MVP.x=e.clientX;MVP.y=e.clientY;MVP.dirty=true;}
 canvas.addEventListener('pointermove',mvpMove);
-/* keep the preview alive while the cursor is over a unit icon (DOM overlay) */
 document.getElementById('units').addEventListener('pointermove',mvpMove);
 canvas.addEventListener('pointerleave',function(e){
-  var rt=e.relatedTarget;if(rt&&rt.closest&&rt.closest('#units'))return;   /* moved onto a unit icon: keep the preview */
+  var rt=e.relatedTarget;if(rt&&rt.closest&&rt.closest('#units'))return;
   MVP.pts=null;MVP.dirty=false;MVP.ctr=null;});
 document.getElementById('units').addEventListener('pointerleave',function(e){
   var rt=e.relatedTarget;if(rt===canvas||(rt&&rt.closest&&rt.closest('#units')))return;MVP.pts=null;MVP.dirty=false;MVP.ctr=null;});
@@ -16,9 +11,10 @@ function movePreviewPts(m,cx,cy){
   var p=pickLL(cx,cy);if(!p)return null;
   if(isGroundUnit(m.uid)){
     var t=groundClickTarget(m,cx,cy);if(t.err)return null;
+    if(t.sea)return [m,{lon:t.sea.lon,lat:t.sea.lat}];
     var from=routeSnap(m.lon,m.lat,40);if(!from)return null;
     var wp=routePlan(from,t.sn,m);
-    return [m].concat(wp&&wp.length?wp:[{lon:t.sn.lon,lat:t.sn.lat}]);   /* no land route (sea crossing): straight hint */
+    return [m].concat(wp&&wp.length?wp:[{lon:t.sn.lon,lat:t.sn.lat}]);
   }
   if(isNavyUnit(m.uid)){
     var q=pickLL(cx+SEA_PICK_PX,cy)||pickLL(cx-SEA_PICK_PX,cy),tol=q?kmBetween(p,q):150,sn=seaSnap(p.lon,p.lat,Math.max(15,tol));
@@ -37,7 +33,6 @@ function movePreviewSvg(Wd,Hd,zmin){
   if(MVP.dirty||(m.dest&&now-MVP.at>250)){
     if(MVP.x>=0&&now-MVP.at>30||MVP.dirty&&MVP.x>=0){MVP.pts=movePreviewPts(m,MVP.x,MVP.y);MVP.at=now;MVP.dirty=false;}
   }
-  /* province centre highlight: the point a ground order really targets (capture only starts there) */
   var ctr='';
   if(MVP.x>=0&&isGroundUnit(m.uid)){
     var cp=pickLL(MVP.x,MVP.y),cr=cp?findRegion(cp.lon,cp.lat):-1;

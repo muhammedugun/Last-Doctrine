@@ -1,5 +1,4 @@
 var LABELS=[],LABEL_ORDER=[];
-/* label anchor for a set of polygons: centroid of the biggest group of touching pieces (so overseas parts do not pull the label away) */
 function anchorOf(polys,bb){
   var DR=.017453293,P=[],tot=0;
   polys.forEach(function(poly){
@@ -26,8 +25,6 @@ function anchorOf(polys,bb){
   if(!best)best={lon:(bb[0]+bb[2])/200,lat:(bb[1]+bb[3])/200};
   return{lon:best.lon,lat:best.lat,area:tot};
 }
-/* a province centre must lie INSIDE its own province (a plain centroid of a crescent / multi-island / bay-wrapping province can fall in the sea or in a neighbour,
-   which made capture impossible). If the centroid is not inside region r, pick the interior point farthest from the border, preferring the one nearest the centroid. */
 function anchorInside(r,a){
   var rg=WORLD.r[r];if(!rg||!rg.p.length)return a;
   if(findRegion(a.lon,a.lat)===r)return a;
@@ -46,7 +43,7 @@ function anchorInside(r,a){
       pts.push({lon:X/100,lat:Y/100,s:Math.sqrt(d)});if(Math.sqrt(d)>maxS)maxS=Math.sqrt(d);}
   });
   pts.forEach(function(q){if(q.s>=maxS*.9){var dl=(q.lon-a.lon)*Math.cos(a.lat*DR),dt=q.lat-a.lat,dd=dl*dl+dt*dt;if(!best||dd<best.dd)best={lon:q.lon,lat:q.lat,dd:dd};}});
-  if(!best){ /* tiny province: try the vertices themselves, nudged slightly inwards */
+  if(!best){
     var g0=rg.p[0][0];for(var i=0;i<g0.length&&!best;i+=2){var lo=g0[i]/100,la=g0[i+1]/100;if(findRegion(lo,la)===r)best={lon:lo,lat:la};}
   }
   return best?{lon:best.lon,lat:best.lat,area:a.area}:a;
@@ -86,7 +83,6 @@ function updateLabels(){
       if(!L.vis){L.el.style.display='block';L.vis=true;}
     }else if(L.vis){L.el.style.display='none';L.vis=false;}
   }
-  /* main-province names: only when zoomed in, biggest provinces get placement priority */
   var ps=ss(.3,1,pd),pl=[];
   for(var q2=0;q2<PL_ORDER.length;q2++){
     var PL=PLABELS[PL_ORDER[q2]],on=false,o2=0,px=0,py=0;

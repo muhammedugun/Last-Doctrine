@@ -1,23 +1,13 @@
-/* ---------- AUDIO (19-audio.js) ----------
-   Sound effects are procedural (Web Audio). Music plays the mp3 files in /audio.
-   - Music: MENU set = "Ashes Over Nations 2" (main menu / country select). GAME set = the other 5 tracks (Ashes Over Nations 1,
-     Dominion's Siege 1+2, Last Hour of Empires 1+2), shuffled with no immediate repeat and a short silence between tracks.
-     Switching screens crossfades. Music is muffled (quieter) when the game is paused. To change tracks edit the TRACKS table.
-   - SFX are hooked non-invasively by wrapping existing global functions (this file loads last).
-   - Settings: master / music / effects volume + mute (settings dialog, top-bar speaker button, key N). Music player: prev / pause / next buttons in the top bar (keys , M .). Saved in localStorage 'ld_audio'.
-   - Browsers block audio until the first user gesture: the context is created on the first pointer/key press.
-   Console: SFX.play('capture'), SFX.state(), SFX.music.tracks, SFX.music.next(), SFX.music.play('dominionsSiege1'). */
 (function(){
 var AC=window.AudioContext||window.webkitAudioContext;
 var S={master:.8,music:.55,sfx:.9,mute:false,mpause:false};
 try{var sv=JSON.parse(localStorage.getItem('ld_audio')||'null');if(sv)for(var k in S)if(typeof sv[k]===typeof S[k])S[k]=sv[k];}catch(e){}
 function save(){try{localStorage.setItem('ld_audio',JSON.stringify(S));}catch(e){}}
 
-var MTRIM=.38;   /* music headroom trim: keeps combat SFX audible over the score */
-var pj=1,vj=1,rg=1,CB=null;   /* per-play pitch / volume jitter, reverb-send scale, spatial bus (set by play(), read by tone/noise) */
+var MTRIM=.38;
+var pj=1,vj=1,rg=1,CB=null;
 var ctx=null,master,comp,musicBus,musicFlt,sfxBus,revIn,nbuf,mRevIn,vibG,vibG2,ready=false;
 
-/* ---------- engine ---------- */
 function hz(m){return 440*Math.pow(2,(m-69)/12);}
 function applyVol(){
   if(!ready)return;var t=ctx.currentTime;
@@ -34,20 +24,16 @@ function init(){
   musicFlt=ctx.createBiquadFilter();musicFlt.type='lowpass';musicFlt.frequency.value=16000;
   musicBus=ctx.createGain();musicFlt.connect(musicBus);musicBus.connect(master);
   sfxBus=ctx.createGain();sfxBus.connect(master);
-  /* shared white-noise buffer */
   nbuf=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
   var d=nbuf.getChannelData(0);for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-  /* reverb: generated decaying-noise impulse */
   var len=Math.floor(ctx.sampleRate*2.4),ir=ctx.createBuffer(2,len,ctx.sampleRate);
   for(var c=0;c<2;c++){var ch=ir.getChannelData(c);for(var j=0;j<len;j++)ch[j]=(Math.random()*2-1)*Math.pow(1-j/len,2.6);}
   var conv=ctx.createConvolver();conv.buffer=ir;revIn=ctx.createGain();revIn.gain.value=1;
   var revOut=ctx.createGain();revOut.gain.value=.38;revIn.connect(conv);conv.connect(revOut);revOut.connect(master);
-  /* music reverb: long, dark hall (own convolver, so it follows the music volume / pause muffle) */
   var mlen=Math.floor(ctx.sampleRate*3.6),mir=ctx.createBuffer(2,mlen,ctx.sampleRate);
   for(var mc=0;mc<2;mc++){var mch=mir.getChannelData(mc),lp=0;for(var mj=0;mj<mlen;mj++){lp+=((Math.random()*2-1)-lp)*.42;mch[mj]=lp*Math.pow(1-mj/mlen,2.2);}}
   var mconv=ctx.createConvolver();mconv.buffer=mir;mRevIn=ctx.createGain();mRevIn.gain.value=1;
   var mOut=ctx.createGain();mOut.gain.value=.7;mRevIn.connect(mconv);mconv.connect(mOut);mOut.connect(musicFlt);
-  /* shared vibrato LFO (cents) for sustained string / horn / choir voices */
   var lfo=ctx.createOscillator();lfo.type='sine';lfo.frequency.value=5.1;
   vibG=ctx.createGain();vibG.gain.value=9;vibG2=ctx.createGain();vibG2.gain.value=20;lfo.connect(vibG);lfo.connect(vibG2);lfo.start();
   ready=true;applyVol();
@@ -57,7 +43,6 @@ function resume(){if(ctx&&ctx.state==='suspended'&&!document.hidden)ctx.resume()
 ['pointerdown','keydown','touchstart'].forEach(function(ev){window.addEventListener(ev,function(){init();resume();},true);});
 document.addEventListener('visibilitychange',function(){if(!ctx)return;if(document.hidden)ctx.suspend();else ctx.resume();});
 
-/* ---------- synth helpers ---------- */
 function env(g,t,a,d,v){g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d);}
 function tone(o){
   var t=o.t||ctx.currentTime,a=o.a||.005,osc=ctx.createOscillator(),g=ctx.createGain(),out=g;
@@ -89,7 +74,6 @@ function explode(sz,t){
 }
 function shots(n,v){var t=ctx.currentTime;for(var i=0;i<n;i++)noise({t:t+Math.random()*.28,d:.045,f:1700+Math.random()*900,type:'bandpass',q:1.2,v:v});}
 
-/* ---------- sound effects ---------- */
 var FX={
   click:function(){tone({f:1500,f2:1000,d:.03,type:'triangle',v:.08});},
   select:function(){tone({f:520,d:.06,type:'triangle',v:.12});tone({f:780,t:ctx.currentTime+.05,d:.08,type:'triangle',v:.12});},
@@ -126,10 +110,8 @@ var FX={
 };
 var MIN={click:25,select:60,unit:60,move:80,hit:140,gun:110,destroyed:90,strike:100,ready:250,speed:60,deny:120,built:300,war:1500,peace:1500,capture:600,lost:600};
 var lastT={};
-var COMBAT_SND={hit:1,gun:1,destroyed:1,strike:1},COMBAT_SND_ZOOM=2.2;   /* camera distance above which combat sounds are silent */
-/* repeated sounds get a small random pitch (+-p) and volume (down to 1-v) each time so they stop sounding machine-gunned */
+var COMBAT_SND={hit:1,gun:1,destroyed:1,strike:1},COMBAT_SND_ZOOM=2.2;
 var RND={click:[.07,.18],select:[.04,.1],unit:[.05,.14],move:[.05,.14],deny:[.04,.12],queue:[.03,.1],cancel:[.04,.1],speed:[.03,.1],gun:[.12,.3],hit:[.1,.25],destroyed:[.06,.15],strike:[.05,.12]};
-/* where a world point sits relative to the view: gain (centre loud, edges quiet, far side muffled), stereo pan, low-pass cutoff */
 var sv=null;
 function spatial(p){
   if(!sv)sv=new THREE.Vector3();
@@ -143,9 +125,9 @@ function spatial(p){
 }
 function play(name,v,pos){
   if(!ready||S.mute||!FX[name]||document.hidden)return;
-  if(COMBAT_SND[name]&&camera.position.z>COMBAT_SND_ZOOM)return;   /* combat sounds only when zoomed in */
+  if(COMBAT_SND[name]&&camera.position.z>COMBAT_SND_ZOOM)return;
   var sp=pos&&COMBAT_SND[name]?spatial(pos):null;
-  if(sp&&sp.g<.04)return;                                            /* too far away to hear */
+  if(sp&&sp.g<.04)return;
   var now=performance.now(),mn=MIN[name]||0;if(now-(lastT[name]||-1e9)<mn)return;lastT[name]=now;
   var rn=RND[name];if(rn){pj=1+(Math.random()*2-1)*rn[0];vj=1-Math.random()*rn[1];}
   if(sp){
@@ -158,7 +140,6 @@ function play(name,v,pos){
   pj=vj=rg=1;CB=null;
 }
 
-/* ---------- music (audio files in /audio) ---------- */
 var LOOK=.6,gapEnd=0,cur=null,tens=0,forceTens=null,lastId={menu:'',game:''},BAG={menu:[],game:[]};
 var TRACKS=[
   {id:'ashesOverNations2',name:'Ashes Over Nations 2',set:'menu',src:'audio/ashes-over-nations-2.mp3'},
@@ -170,9 +151,7 @@ var TRACKS=[
 ];
 var MUFFLE=.3,mufMul=1,LIVE=[];
 function baseVol(){return S.mute?0:Math.min(1,S.master*S.music);}
-/* per-track fade multiplier f -> tgt; volume = baseVol * muffle * f */
 var duckMul=1,duckTgt=1,duckUntil=0;
-/* big explosion: the music dips (fast attack, ~0.7 s release) so the blast reads over the score */
 function duck(amt,delayMs){setTimeout(function(){duckTgt=Math.min(duckTgt,1-amt);duckUntil=Math.max(duckUntil,performance.now()+420+amt*600);},delayMs||0);}
 function vtick(){
   var dt=.05;if(performance.now()>duckUntil)duckTgt=1;duckMul+=(duckTgt-duckMul)*(duckTgt<duckMul?.45:.07);
@@ -190,7 +169,7 @@ function startTrack(want){
   if(!b.length){
     b=TRACKS.filter(function(x){return x.set===want;});
     for(var i=b.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),x=b[i];b[i]=b[j];b[j]=x;}
-    if(b.length>1&&b[b.length-1].id===lastId[want]){var y=b[0];b[0]=b[b.length-1];b[b.length-1]=y;}   /* never repeat the previous piece */
+    if(b.length>1&&b[b.length-1].id===lastId[want]){var y=b[0];b[0]=b[b.length-1];b[b.length-1]=y;}
     BAG[want]=b;
   }
   return beginTrack(b.pop());
@@ -221,7 +200,7 @@ function sched(){
   var muffled=false;try{muffled=phase==='play'&&(tPaused||!tOn);}catch(e){}
   mufMul+=((muffled?MUFFLE:1)-mufMul)*.2;
   var want='menu';try{if(phase==='play')want='game';}catch(e){}
-  if(cur&&cur.tr.set!==want){fadeOut(cur,1.6);cur=null;gapEnd=t0+1.0;}            /* screen changed: crossfade to the other set */
+  if(cur&&cur.tr.set!==want){fadeOut(cur,1.6);cur=null;gapEnd=t0+1.0;}
   if(!cur){if(t0<gapEnd)return;startTrack(want);}
 }
 var MUSIC={
@@ -245,7 +224,6 @@ var MUSIC={
   _look:function(s){LOOK=s;},_tick:function(){sched();},_defs:TRACKS
 };
 
-/* ---------- settings UI ---------- */
 var I=I18N;
 I.en.sound='Sound';I.tr.sound='Ses';I.en.volMaster='Master';I.tr.volMaster='Genel';I.en.volMusic='Music';I.tr.volMusic='Müzik';I.en.volSfx='Effects';I.tr.volSfx='Efekt';
 I.en.muteTip='Mute / unmute (N)';I.tr.muteTip='Sesi aç / kapat (N)';
@@ -284,7 +262,6 @@ window.addEventListener('keydown',function(e){
 })();
 drawMute();
 
-/* ---------- music player (prev / pause / next) ---------- */
 I.en.mPrev='Previous track';I.tr.mPrev='Önceki parça';I.en.mNext='Next track';I.tr.mNext='Sonraki parça';
 I.en.mPause='Pause music';I.tr.mPause='Müziği duraklat';I.en.mPlay='Play music';I.tr.mPlay='Müziği başlat';
 var mp=document.createElement('div');mp.id='musicPlayer';mp.setAttribute('role','group');
@@ -316,12 +293,10 @@ window.addEventListener('keydown',function(e){
 });
 setInterval(drawMp,600);drawMp();
 
-/* ---------- game hooks (wrap existing globals) ---------- */
 function mine(m){try{return m&&(friendly().indexOf(m.own)>=0||m.shown);}catch(e){return false;}}
 function wrapFn(name,fn){try{var o=eval(name);if(typeof o!=='function')return;var w=fn(o);eval(name+'=w');}catch(e){}}
 function after(name,cb){wrapFn(name,function(o){return function(){var a=arguments,r=o.apply(this,a);try{cb(r,a);}catch(e){}return r;};});}
 
-/* player actions: success sound, failure buzz */
 [['buildAt','build'],['upgradeAt','upgrade'],['queueUnit','queue'],['rsStart','rsStart']].forEach(function(p){
   after(p[0],function(r){play(r?p[1]:'deny');});
 });
@@ -338,21 +313,16 @@ after('wonShow',function(){play('victory');});
 after('choose',function(r,a){if(a[0]>=0)play('select');});
 after('selectUnit',function(r,a){if(a[0]&&selU===a[0])play('unit');});
 after('spawnAtRegion',function(){play('ready');});
-/* move orders: troopMoveClick leaves move mode (mvId=0) when the order is accepted */
 wrapFn('troopMoveClick',function(o){return function(){var was=mvId,r=o.apply(this,arguments);try{if(was)play(mvId?'deny':'move');}catch(e){}return r;};});
-/* province changes hands */
 wrapFn('transferProvince',function(o){return function(r,to){var from=OWNER[r],ok=o.apply(this,arguments);
   try{if(ok){if(to===me)play('capture');else if(from===me)play('lost');}}catch(e){}return ok;};});
-/* units destroyed */
 wrapFn('damageTroop',function(o){return function(id){var m=troopOf(id),r=o.apply(this,arguments);
   try{if(r&&m&&m.hp<=.0001&&mine(m))play('destroyed',undefined,{lon:m.lon,lat:m.lat});}catch(e){}return r;};});
-/* combat rounds: gunfire / explosions only for fights involving the player's side or units currently visible */
 wrapFn('cbRound',function(o){return function(){var r=o.apply(this,arguments);
   try{var n=0,big=0,bg=-1,best=null;UNITS_ON.forEach(function(a){if(!a._cb||!a._cb.length)return;
     if(mine(a)||a._cb.some(function(e){return mine(e.x);})){n++;var q=spatial(a).g;if(q>bg){bg=q;best=a;}if(a._cb.length>1||(a.cp||1)>3||sOf(a).fm==='a')big++;}});
     if(n){var v=Math.min(1,n/5),P=best?{lon:best.lon,lat:best.lat}:null;play(big?'hit':'gun',v,P);if(big&&Math.random()<.5)play('gun',v,P);}}catch(e){}return r;};});
 wrapFn('airStrike',function(o){return function(m){var r=o.apply(this,arguments);try{if(mine(m))play('strike',undefined,{lon:m.lon,lat:m.lat});}catch(e){}return r;};});
-/* construction / research finished (advanceProduction runs every frame) */
 (function(){
   var lvSum=-1,rsN=-1;
   function bsum(){var s=0;if(me<0||!OWNED[me])return 0;OWNED[me].forEach(function(r){PROV[r].buildings.forEach(function(b){s+=b.l;});});return s;}
@@ -363,7 +333,6 @@ wrapFn('airStrike',function(o){return function(m){var r=o.apply(this,arguments);
     return r;};});
   wrapFn('resetWorld',function(o){return function(){lvSum=-1;rsN=-1;return o.apply(this,arguments);};});
 })();
-/* generic UI click tick */
 document.addEventListener('click',function(e){
   var el=e.target&&e.target.closest&&e.target.closest('button,li,[data-rs],[data-tab]');
   if(el&&el.id!=='muteBtn'&&el.id!=='sndMute')play('click');

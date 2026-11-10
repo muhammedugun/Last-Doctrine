@@ -1,1 +1,0 @@
-I did not include the 'audio' folder—which contains the game's music—in the zip file, because doing so would have made the zip file's size too large.

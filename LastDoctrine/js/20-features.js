@@ -1,10 +1,4 @@
-/* ---------- 20-features.js ----------
-   1. red borders around countries at war with the player
-   2. on-map capture progress bars
-   3. news feed (journalistic items + generated illustrations)
-   4. diplomacy actions inside the selected-province panel (renderProv in 10b-hud.js calls dipPanelHtml) */
 
-/* ===== 1. war borders ===== */
 var warGrp=null,warSig='';
 function warBordersRefresh(){
   var play=phase==='play'&&me>=0,keys=play?Object.keys(WAR).filter(function(k){return WAR[k]&&!DEAD[k];}):[];
@@ -15,17 +9,14 @@ function warBordersRefresh(){
   if(!keys.length||!WORLD.bp)return;
   function en(r){return r>=0&&!!WAR[OWNER[r]]&&!DEAD[OWNER[r]];}
   var ch=[];
-  /* the country's own outline (land borders + coast) ... */
-  WORLD.k.forEach(function(q,k){var p=WORLD.kp[k];if(en(p[0])||en(p[1]))ch.push(q);});   /* kp holds REGION indices, not country indices: en() maps them through OWNER */
-  /* ... plus the moving front line inside it, where conquered provinces meet the enemy's remaining ones */
+  WORLD.k.forEach(function(q,k){var p=WORLD.kp[k];if(en(p[0])||en(p[1]))ch.push(q);});
   WORLD.b.forEach(function(q,k){var p=WORLD.bp[k];if(en(p[0])!==en(p[1]))ch.push(q);});
   if(!ch.length)return;
-  var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(chainPositions(ch,1.0048),3));
+  var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(chainPositions(ch,1.0006),3));
   warGrp=thickLines(geo,[1,.13,.1],1,1,5);spin.add(warGrp);
 }
 setInterval(function(){try{warBordersRefresh();}catch(e){}},300);
 
-/* ===== 2. capture progress bars (on the map, above the province centre) ===== */
 var capEls={},capV=new THREE.Vector3();
 function capDraw(){
   var host=document.getElementById('labels'),used={};
@@ -52,7 +43,6 @@ function capDraw(){
 }
 var _ul=updateLabels;updateLabels=function(){_ul();try{capDraw();}catch(e){}};
 
-/* ===== 3. news ===== */
 var NEWS=[],NSEQ=0,nSnap=null,nUnread=0,lastAggr={};
 var _dw=dipDeclareWar;dipDeclareWar=function(c,aggr){lastAggr[c]=aggr===undefined?me:aggr;return _dw.apply(this,arguments);};
 SC_ICO.nw='<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/>';
@@ -68,7 +58,6 @@ function nShowToast(o){
   var x=nText(o);nwToast.innerHTML='<div class="nti">'+nSvg(o)+'</div><div class="ntx"><small>'+esc(x.tag)+'</small><b>'+esc(x.head)+'</b></div>';
   nwToast.hidden=false;clearTimeout(nwTT);nwTT=setTimeout(function(){nwToast.hidden=true;},9000);
 }
-/* article text (built at display time so a language change applies to old items too) */
 function nText(o){
   var A=o.a>=0?COUNTRIES[o.a].n:'',B=o.b>=0?COUNTRIES[o.b].n:'',R=o.r>=0?WORLD.r[o.r].n:'',d=nDate(o.t),v=o.id%2,tag,head,body;
   function T(tr,en){return LANG==='tr'?tr:en;}
@@ -110,7 +99,6 @@ function nText(o){
   }
   return{tag:tag,head:head,body:body,date:d};
 }
-/* generated illustrations (inline SVG, country colours) */
 function nSvg(o){
   var s=o.id*7919+13;function rnd(){s=(s*16807)%2147483647;return s/2147483647;}
   var ca=nCol(o.a>=0?o.a:me),cb=nCol(o.b>=0?o.b:o.a),g='g'+o.id,W=320,H=170,x='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">';
@@ -170,7 +158,7 @@ function nwScan(){
   if(!nSnap){nSnap=cur;NEWS=[];nUnread=0;nwBadge();nwM._sig='';nPush({k:'start',a:me,b:-1,r:-1});nUnread=0;nwBadge();return;}
   var p=nSnap,k;
   var chg=[];for(var r=0;r<OWNER.length;r++)if(OWNER[r]!==p.owner[r])chg.push(r);
-  if(chg.length>6){nSnap=cur;return;}   /* a save was loaded: resync silently */
+  if(chg.length>6){nSnap=cur;return;}
   for(k in cur.war)if(!p.war[k]){var ag=lastAggr[k]!==undefined?lastAggr[k]:me;nPush({k:'war',a:ag,b:ag===me?+k:me,r:-1});}
   for(k in p.war)if(!cur.war[k]&&!cur.dead[k])nPush({k:'peace',a:me,b:+k,r:-1});
   chg.forEach(function(r){var to=OWNER[r],from=p.owner[r];nPush({k:'capture',a:to,b:from,r:r,main:!!PROV[r].main,n:OWNED[from].length});
@@ -187,7 +175,6 @@ function nwScan(){
 }
 setInterval(function(){try{nwScan();nwRender(false);}catch(e){}},450);
 
-/* ===== 4. diplomacy block for the selected-province panel ===== */
 var dipC=-1;
 function dipPanelHtml(c){
   if(c!==dipC){dipC=c;dpMsg='';dpPendCnt=null;}

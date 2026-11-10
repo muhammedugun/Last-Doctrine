@@ -1,12 +1,3 @@
-/* ---------- GAME FEEL / UI JUICE (24-juice.js) ----------
-   1. Units: "acknowledge" squash-and-stretch + hop when an own troop starts moving (juiceUnitXf, called from unitsDraw in 03-fog-visibility.js)
-   2. HUD counters: tweened numbers, green / red flash on gain / loss (drawRes wrapper)
-   3. Floating "+N" popups from provinces when income lands (daily tick) and when the weekly trade payout lands
-   4. Bump + gold ring on the building icon when construction / upgrade / unit production completes (data-bt attributes, 10b-hud.js)
-   5. Staggered fade-in of list rows (cities list, building table, news)
-   6. Count-up stats on the victory and defeat screens
-   7. War / peace: red-edge (or calm) vignette pulse, slide-in banner, brief time-scale dip (juiceTime, used by tickTime in 07-time-economy.js)
-   Tuning: window.JUICE_CFG = {slowmo:1, vignette:1, popups:1, hud:1} (0 switches a part off). prefers-reduced-motion switches motion off. */
 var JUICE_CFG={slowmo:1,vignette:1,popups:1,hud:1};
 var J={inc:null,peak:0,conq:0,lastDay:-1,lastPk:0,lastStg:0,slow:null,hud:{},pops:[],bumps:{},banT:0,banA:null,vigA:null};
 function jCalm(){return typeof cfxCalm==='function'&&cfxCalm();}
@@ -15,8 +6,6 @@ function jEsc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp
 var jLayer=jEl('div','fxl'),jVig=jEl('div','fxVig'),jBan=jEl('div','fxBanner');jLayer.setAttribute('aria-hidden','true');jVig.setAttribute('aria-hidden','true');jBan.setAttribute('role','status');jBan.hidden=true;
 function jAnim(el,kf,o){try{return el.animate(kf,o);}catch(e){return null;}}
 
-/* ================= 1. unit acknowledge squash & stretch ================= */
-/* damped spring: squash first (anticipation), swing to a stretch with a small hop, settle. Returns a transform suffix appended after translate(-50%,-50%) (scales about the badge centre). */
 function juiceUnitXf(m){
   if(m.own!==me||phase!=='play')return '';
   var now=performance.now(),mv=!!m.dest,dk=mv?(m.dest.lon.toFixed(2)+','+m.dest.lat.toFixed(2)):'';
@@ -28,7 +17,6 @@ function juiceUnitXf(m){
   return ' translateY('+hop.toFixed(2)+'px) scale('+(1+a).toFixed(3)+','+(1-a*1.15).toFixed(3)+')';
 }
 
-/* ================= 2. HUD counters: tween + flash ================= */
 var JH=[['money','rMoney'],['mat','rMat'],['rp','rRp'],['man','rMan'],['trade','rTrade']];
 function jTarget(k){
   if(k==='money')return ECO.money;if(k==='mat')return ECO.mat;if(k==='rp')return ECO.rp;if(k==='man')return ECO.man;
@@ -36,7 +24,7 @@ function jTarget(k){
 }
 function jFlash(el,up){
   var c=up?'#7dffa0':'#ff6b5c',g=up?'rgba(111,224,138,.9)':'rgba(255,90,77,.9)';
-  if(jCalm()){jAnim(el,[{color:c},{color:'#fff'}],{duration:1000,easing:'ease-out'});return;}   /* reduced motion: colour fade only, no scale / glow */
+  if(jCalm()){jAnim(el,[{color:c},{color:'#fff'}],{duration:1000,easing:'ease-out'});return;}
   jAnim(el,[{color:c,transform:'scale(1.24)',textShadow:'0 0 12px '+g},{color:'#fff',transform:'scale(1)',textShadow:'0 0 0 rgba(0,0,0,0)'}],{duration:up?720:620,easing:'cubic-bezier(.16,1,.3,1)'});
 }
 function jHudFrame(dt){
@@ -65,7 +53,6 @@ function jHudFrame(dt){
   var dr=drawRes;drawRes=function(inc){if(inc)J.inc=inc;return dr.apply(this,arguments);};
 })();
 
-/* ================= 3. floating +N popups from provinces ================= */
 function jProj(lon,lat){
   var DR=.017453293,lo=lon*DR,la=lat*DR,cl=Math.cos(la);
   uv3.set(cl*Math.cos(lo),Math.sin(la),-cl*Math.sin(lo)).applyMatrix4(spin.matrixWorld);
@@ -92,7 +79,6 @@ function jPopFrame(now){
     if(!p.vis){p.el.style.display='block';p.vis=true;}
   }
 }
-/* once per game day: the player's best-yielding provinces pay out */
 function jIncomeDay(){
   if(me<0||DEAD[me]||!JUICE_CFG.popups)return;
   var rows=[];
@@ -113,7 +99,6 @@ function jIncomeDay(){
     return r;};
 })();
 
-/* ================= 4. production-complete bump on the building icon ================= */
 function juiceBump(r,bt){if(OWNER[r]!==me)return;J.bumps[r+':'+bt]={r:r,bt:bt,t0:performance.now()};}
 function jBumpEl(el){
   if(jCalm()){jAnim(el,[{boxShadow:'0 0 0 2px rgba(255,210,122,.9)'},{boxShadow:'0 0 0 2px rgba(255,210,122,0)'}],{duration:1000,easing:'ease-out'});return;}
@@ -132,13 +117,12 @@ function jBumpFrame(now){
     for(var i=0;i<els.length;i++){var e=els[i],er=e.hasAttribute('data-r')?+e.getAttribute('data-r'):selIdx;
       if(er!==b.r||e._bk===b.t0||e.offsetParent===null)continue;
       e._bk=b.t0;hit=true;jBumpEl(e);}
-    var tab=document.getElementById('citiesTab');   /* drawer closed: pulse its handle instead */
+    var tab=document.getElementById('citiesTab');
     if(!b.tabDone&&tab&&citiesEl&&!citiesEl.classList.contains('open')&&!citiesEl.hidden){b.tabDone=1;jAnim(tab,[{filter:'brightness(2.2)',color:'#ffd27a'},{filter:'brightness(1)'}],{duration:900,easing:'ease-out'});}
     if(hit)b.done=1;
   });
 }
 
-/* ================= 5. staggered list rows ================= */
 var STG=[
   {sel:'#citiesList>.cc,#citiesList>.cq',key:function(e){return ctTab+'|'+e.getAttribute('data-r');},seen:{}},
   {sel:'#bld .bmr',key:function(e,i){return selIdx+'|'+bTab+'|'+i;},seen:{}},
@@ -159,7 +143,6 @@ function jStgReset(){STG[0].seen={};}
 ['citiesTabs','citiesDir','citiesTab'].forEach(function(id){var e=document.getElementById(id);if(e)e.addEventListener('click',jStgReset);});
 (function(){var s=document.getElementById('citiesSort');if(s)s.addEventListener('change',jStgReset);})();
 
-/* ================= 6. count-up on victory / defeat ================= */
 function juiceCount(el,to,dur,delay,suffix){
   suffix=suffix||'';
   if(jCalm()||!(to>0)){el.textContent=fmtN(to)+suffix;return;}
@@ -192,8 +175,6 @@ function jDays(){return Math.floor(tH/24);}
     return ok;};
 })();
 
-/* ================= 7. war / peace moments ================= */
-/* time-scale dip: quick drop to `min`, hold, ease back to 1. juiceTime() multiplies the game-time step (tickTime). */
 function juiceSlow(min,dur){
   if(!JUICE_CFG.slowmo||jCalm())return;
   var now=performance.now();
@@ -239,7 +220,6 @@ function juiceBanner(kind,title,sub){
   var cs=cfxShake;cfxShake=function(amt){if(amt>=.3&&phase==='play')juiceSlow(.5,420+Math.min(300,amt*300));return cs.apply(this,arguments);};
 })();
 
-/* ================= frame hook (called from 11-main.js) ================= */
 var jLast=0;
 function juiceFrame(){
   var now=performance.now(),dt=Math.min(.1,(now-(jLast||now))/1000);jLast=now;

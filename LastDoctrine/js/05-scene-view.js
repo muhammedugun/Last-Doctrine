@@ -1,4 +1,3 @@
-/* ---------- scene ---------- */
 var canvas=document.getElementById('c');
 var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
@@ -16,7 +15,7 @@ function build(tex){
   var aniso=renderer.capabilities.getMaxAnisotropy();
   var tDay=DAYTEX=new THREE.CanvasTexture(tex.day);tDay.anisotropy=renderer.capabilities.getMaxAnisotropy();
 
-  var earth=new THREE.Mesh(new THREE.SphereGeometry(1,96,64),new THREE.ShaderMaterial({
+  var earth=new THREE.Mesh(new THREE.SphereGeometry(1,512,256),new THREE.ShaderMaterial({
     uniforms:{uDay:{value:tDay},uHi:{value:hiTex},uSun:{value:SUN},uFog:{value:fogTex},uFogOn:{value:0},uSat:{value:0},uNight:{value:BLK},uSpec:{value:BLK},uCloud:{value:BLK},uCld:{value:0},uDet:{value:0},uLit:{value:0}},
     vertexShader:'varying vec2 vUv;varying vec3 vW;varying vec3 vV;varying vec3 vP;void main(){vUv=uv;vW=mat3(modelMatrix)*normal;vV=normalize(normalMatrix*normal);vP=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:'uniform sampler2D uFog;uniform float uFogOn;uniform sampler2D uDay;uniform sampler2D uHi;uniform vec3 uSun;uniform float uSat;uniform sampler2D uNight;uniform sampler2D uSpec;uniform sampler2D uCloud;uniform float uCld;uniform float uDet;uniform float uLit;varying vec2 vUv;varying vec3 vW;varying vec3 vV;varying vec3 vP;'+
@@ -53,7 +52,6 @@ function build(tex){
   }));
   scene.add(atmo);
 
-  /* drifting cloud shell for the political view (procedural 3D noise, lit by the sun, fades out when zoomed in so it never hides the map you play on) */
   cloudMesh=new THREE.Mesh(new THREE.SphereGeometry(1.011,64,48),new THREE.ShaderMaterial({
     uniforms:{uSun:{value:SUN},uA:{value:0}},transparent:true,depthWrite:false,
     vertexShader:'varying vec3 vL;varying vec3 vN;void main(){vL=normalize(position);vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
@@ -75,10 +73,6 @@ function build(tex){
   scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xbfd0ee,size:.18,sizeAttenuation:true,transparent:true,opacity:.8})));
 }
 
-/* ---------- view mode: political (country colours) / satellite ----------
-   Political mode is the current game texture (DAYTEX, repainted on conquest) with fixed lighting.
-   Satellite mode uses four embedded textures (NASA based: day, night lights, ocean mask, clouds); they are decoded lazily on first use.
-   In satellite mode the sun follows the game clock and date: day/night cycle + seasons, with city lights in populated areas at night. */
 var cloudMesh=null,viewMode='pol',SATREADY=false,SATT={},BLK=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1,THREE.RGBAFormat);BLK.needsUpdate=true;
 var SUN0=SUN.clone(),sunV=new THREE.Vector3(),sunT=new THREE.Vector3(),sunEase={from:null,t0:0,dur:1500};
 function sunEaseStart(){sunEase.from=SUN.clone();sunEase.t0=performance.now();}
@@ -106,7 +100,6 @@ function applyView(){
   var sat=viewMode==='sat',u=earthMesh.material.uniforms;
   u.uDay.value=sat?SATT.day:DAYTEX;u.uSat.value=sat?1:0;
   u.uNight.value=(sat||SATREADY)?(SATT.night||BLK):BLK;u.uSpec.value=sat?SATT.spec:BLK;u.uCloud.value=sat?SATT.cloud:BLK;
-  /* in satellite view borders are drawn in a light colour so they stay readable on the dark ground */
   regMat.uniforms.uCol.value.set(sat?.85:.04,sat?.9:.08,sat?1:.14);BORDER_A=sat?.34:.44;
   if(ctyGrp)ctyGrp.children.forEach(function(l){l.material.uniforms.uCol.value.set(sat?.96:.03,sat?.96:.06,sat?.9:.11);l.material.uniforms.uA.value=sat?.75:.9;});
   document.getElementById('vPol').setAttribute('aria-pressed',String(!sat));
@@ -122,11 +115,10 @@ function setView(mode){
   }
   sunEaseStart();viewMode=mode;applyView();
 }
-/* every frame: in satellite view rotate the sun by the game's own clock (tH, T0); when the game is paused or has not started the sun stands still too (sub-solar point = UTC time + seasonal tilt); drift the clouds */
 function satFrame(){
   if(!earthMesh)return;
   var calm=typeof cfxCalm==='function'&&cfxCalm(),uE=earthMesh.material.uniforms,cz=camera.position.z;
-  uE.uLit.value+=(((SATREADY&&SATT.night&&SATT.night!==BLK)?1:0)-uE.uLit.value)*.03;   /* night-side city lights fade in once their texture is decoded */
+  uE.uLit.value+=(((SATREADY&&SATT.night&&SATT.night!==BLK)?1:0)-uE.uLit.value)*.03;
   if(cloudMesh){var ca=viewMode==='sat'?0:.42*ss(1.5,2.4,cz);cloudMesh.material.uniforms.uA.value=ca;cloudMesh.visible=ca>.01;if(!calm)cloudMesh.rotation.y+=.00004;}
   if(viewMode!=='sat'){sunApply(SUN0);return;}
   var hrs=tH,ms=T0+hrs*3600000,yr=new Date(ms).getUTCFullYear(),doy=(ms-Date.UTC(yr,0,1))/86400000,
@@ -139,5 +131,4 @@ function satFrame(){
 document.getElementById('vPol').addEventListener('click',function(){setView('pol');});
 document.getElementById('vSat').addEventListener('click',function(){setView('sat');});
 
-/* political view gets night-side city lights too: decode the satellite textures quietly in the background once the globe exists */
 (function(){var n=0;(function w(){if(!earthMesh){if(n++<200)setTimeout(w,300);return;}setTimeout(function(){satLoad(function(ok){if(ok)applyView();});},4000);})();})();

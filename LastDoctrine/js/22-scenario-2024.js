@@ -1,11 +1,4 @@
-/* ---------- scenario "2024 world" ----------
-   SCEN = 'classic' (the original clean start) | 'real2024' (chosen in the main menu, 12-main-menu.js).
-   In real2024, right after the clean diplomatic slate (startMilitary -> startDiplomacyClean) the real-world state of 2024 is seeded:
-   - wars (Russia-Ukraine, Israel-Palestine), alliances (NATO + main bilateral treaties), trade partners;
-   - trust: SB[key] = baseline relation score of a pair. It acts as a PERSISTENT term of relScore (via relPersist), so the monthly event decay
-     (relDecay) never erases it; wars/alliances/aid still change the score on top of it (total clamped to -50..+50).
-   Pairs involving the player live in WAR / ALLY / TRADE, AI-vs-AI pairs in AIW / AIA / AIT (see 15-ai-core.js). Country names are the Turkish names of WORLD.c. */
-var SB={},SBN={};   /* SBN[c] = countries that have a baseline with c (index of SB, so lookups do not scan every pair) */
+var SB={},SBN={};
 var SCN_NATO=['Amerika Birleşik Devletleri','Kanada','Birleşik Krallık','Fransa','Almanya','İtalya','İspanya','Portekiz','Hollanda','Belçika','Lüksemburg','Danimarka','Norveç','İzlanda','Türkiye','Yunanistan','Polonya','Çek Cumhuriyeti','Macaristan','Slovakya','Slovenya','Hırvatistan','Romanya','Bulgaristan','Arnavutluk','Kuzey Makedonya','Karadağ','Estonya','Letonya','Litvanya','Finlandiya','İsveç'];
 var SCN_WARS=[['Rusya','Ukrayna'],['İsrail','Filistin']];
 var SCN_ALLY=[['Amerika Birleşik Devletleri','İsrail'],['Amerika Birleşik Devletleri','Japonya'],['Amerika Birleşik Devletleri','Güney Kore'],['Amerika Birleşik Devletleri','Filipinler'],
@@ -14,7 +7,6 @@ var SCN_ALLY=[['Amerika Birleşik Devletleri','İsrail'],['Amerika Birleşik Dev
 var SCN_TRADE=[['Amerika Birleşik Devletleri','Kanada'],['Amerika Birleşik Devletleri','Meksika'],['Amerika Birleşik Devletleri','Japonya'],['Amerika Birleşik Devletleri','Güney Kore'],
   ['Almanya','Fransa'],['Almanya','Hollanda'],['Almanya','Polonya'],['Çin Halk Cumhuriyeti','Rusya'],['Çin Halk Cumhuriyeti','Güney Kore'],['Çin Halk Cumhuriyeti','Japonya'],
   ['Hindistan','Rusya'],['Türkiye','Almanya'],['Türkiye','Rusya'],['Suudi Arabistan','Çin Halk Cumhuriyeti'],['Birleşik Arap Emirlikleri','Hindistan'],['Birleşik Krallık','Fransa']];
-/* trust baselines "A|B|value" (-50..+50); Russia / Ukraine vs NATO are filled by a rule below, the lines here override it */
 var SCN_REL=('Rusya|Ukrayna|-30;İsrail|Filistin|-30;Amerika Birleşik Devletleri|Rusya|-35;Amerika Birleşik Devletleri|Çin Halk Cumhuriyeti|-20;Amerika Birleşik Devletleri|İran|-45;Amerika Birleşik Devletleri|Kuzey Kore|-45;'
  +'Amerika Birleşik Devletleri|Venezuela|-25;Amerika Birleşik Devletleri|Küba|-30;Amerika Birleşik Devletleri|Suriye|-25;Amerika Birleşik Devletleri|Çin Cumhuriyeti|25;Amerika Birleşik Devletleri|Suudi Arabistan|20;Amerika Birleşik Devletleri|Hindistan|15;'
  +'Amerika Birleşik Devletleri|Ukrayna|25;Birleşik Krallık|Ukrayna|30;Polonya|Ukrayna|25;Almanya|Ukrayna|20;Estonya|Ukrayna|30;Letonya|Ukrayna|30;Litvanya|Ukrayna|30;Macaristan|Ukrayna|-5;Slovakya|Ukrayna|0;Türkiye|Ukrayna|25;'
@@ -32,7 +24,6 @@ function scnLive(c){return c>=0&&typeof aiLive==='function'&&aiLive(c);}
 function scnBase(a,b){return SCEN==='real2024'&&a!==b&&a>=0&&b>=0?(SB[relKey(a,b)]||0):0;}
 function scnApply(){
   SB={};SBN={};var nato=SCN_NATO.map(cIdx).filter(scnLive),n,i,j;
-  /* baselines: NATO members trust each other (+8), Russia distrusts NATO (-20), Ukraine trusts it (+15); explicit pairs override */
   for(i=0;i<nato.length;i++)for(j=i+1;j<nato.length;j++)SB[relKey(nato[i],nato[j])]=8;
   var ru=cIdx('Rusya'),ua=cIdx('Ukrayna');
   nato.forEach(function(c){if(scnLive(ru))SB[relKey(ru,c)]=-20;if(scnLive(ua))SB[relKey(ua,c)]=15;});
@@ -51,8 +42,6 @@ function scnApply(){
   AIVER++;fogDirty=true;
   if(typeof xpToast==='function')xpToast(TX('2024 dünya senaryosu: ilişkiler gerçek dünyayı yansıtıyor.','2024 world scenario: relations mirror the real world.'));
 }
-/* aiPartners() scanned and split EVERY pair key on each call; with the NATO mesh (~500 alliances) the AI called it thousands of times per decision cycle.
-   Now: a per-map neighbour index, rebuilt only after a diplomatic change (AIVER is bumped by the functions that change AIW / AIA / AIT; a re-assigned map is a new object = cache miss). */
 var AIVER=0,AIPCACHE=new WeakMap();
 aiPartners=function(map,c){
   var e=AIPCACHE.get(map);
@@ -66,16 +55,13 @@ aiPartners=function(map,c){
   var f=window[n];if(typeof f!=='function')return;
   window[n]=function(){var r=f.apply(this,arguments);AIVER++;return r;};
 });
-/* the baseline is a persistent term of the relation score, so it does not decay */
 (function(){
   var rp=relPersist;relPersist=function(a,b){return rp(a,b)+scnBase(a,b);};
-  /* a country the baseline puts at <= threatAt is a "threat" too (common enemy rule of the persuasion formula) */
   var dt=dipThreats;dipThreats=function(k){var out=dt(k);
     if(SCEN==='real2024'&&SBN[k])SBN[k].forEach(function(o){if(!DEAD[o]&&relScore(k,o)<=RELC.threatAt)out[o]=1;});
     return out;};
   var sm=startMilitary;startMilitary=function(){var r=sm();SB={};SBN={};if(SCEN==='real2024')scnApply();return r;};
   var rw=resetWorld;resetWorld=function(){rw();SB={};SBN={};};
-  /* save / load: the scenario and the AI-vs-AI diplomacy state travel with the save */
   var sg=snapGame;snapGame=function(){var o=sg();o.scen=SCEN;o.ai={w:AIW,a:AIA,t:AIT,ws:AIWST};return o;};
   var lg=loadGame;loadGame=function(s){
     var d=null,prev=SCEN;try{d=JSON.parse(localStorage.getItem('ld_save_'+s));}catch(e){}
@@ -87,13 +73,6 @@ aiPartners=function(map,c){
   Object.assign(window.GP,{scenario:function(v){if(v==='classic'||v==='real2024')SCEN=v;return SCEN;},trust:function(a,b){var x=cIdx(a),y=cIdx(b);return x<0||y<0?'no such country':relScore(x,y);}});
 })();
 
-/* ---------- fog of war: faster redraw (matters when the player has many allies, e.g. Türkiye = NATO) ----------
-   The original fogDraw() re-stroked every province of every friendly country on two canvases and drew 3 ellipses per allied unit, on EVERY redraw (up to 5x per second);
-   with ~33 allies that was ~450 ms per redraw. Now:
-   - the province layer (ours + allies) is drawn once into an off-screen canvas and only re-drawn when the friendly set or any province owner changes (FOGV);
-     the "discovered" canvas is cumulative, so it only needs the province layer when that layer changes;
-   - all sight circles go into ONE path per canvas;
-   - redraws are rate-limited relative to their own cost (a redraw may use at most ~25 % of the time), the fog stays "dirty" until the next allowed redraw. */
 var FOGV=0,FOGC={sig:'',c:null,x:null,next:0};
 (function(){
   var tp=transferProvince;transferProvince=function(){FOGV++;return tp.apply(this,arguments);};
@@ -110,10 +89,10 @@ function fogPath(x,list,col){
 }
 fogDraw=function(){
   if(!fogOn){fogDirty=false;return;}
-  var t0=performance.now();if(t0<FOGC.next)return;           /* too soon: stay dirty, draw later */
+  var t0=performance.now();if(t0<FOGC.next)return;
   fogDirty=false;
   var bw=2*FOG_KM/111*FW/360,fr=friendly(),sig=fr.join(',')+'|'+FOGV+'|'+FOG_KM;
-  if(FOGC.sig!==sig){                                          /* province layer changed */
+  if(FOGC.sig!==sig){
     if(!FOGC.c){FOGC.c=mkC();FOGC.x=FOGC.c.getContext('2d');}
     FOGC.x.clearRect(0,0,FW,FH);
     fr.forEach(function(ci){OWNED[ci].forEach(function(r){seeReg(FOGC.x,r,'#f00',bw);seeReg(expX,r,'#0f0',bw);});});
@@ -126,20 +105,15 @@ fogDraw=function(){
   fogX.globalCompositeOperation='source-over';fogX.filter='blur(2px)';fogX.drawImage(expC,0,0);
   fogX.globalCompositeOperation='lighter';fogX.drawImage(visC,0,0);fogX.globalCompositeOperation='source-over';fogX.filter='none';
   fogTex.needsUpdate=true;seenData=expX.getImageData(0,0,FW,FH).data;visData=visX.getImageData(0,0,FW,FH).data;fogLabels();unitsRefresh();
-  var c=performance.now()-t0;FOGC.next=performance.now()+Math.max(0,3*c-200);   /* movement already asks for a redraw every 200 ms; above that, wait 3x the cost */
+  var c=performance.now()-t0;FOGC.next=performance.now()+Math.max(0,3*c-200);
 };
 
-/* ---------- 2024 AI objectives ----------
-   In real2024 each AI country gets a real-world strategic goal on top of its personality (the goal only biases the existing utility code, nothing is hard-coded):
-   - 'take'    : provinces of the listed countries score x(1+k) as conquest targets, and the AI treats them as provoked (the unprov damper is skipped).
-   - 'contain' : while the listed rival is actively at war with Ukraine or any NATO member, the rival's provinces score x(1+k) and the AI accepts alliances more readily.
-   Israel -> control of the Middle East | Russia -> take Ukraine | NATO / European states -> keep Russia away from Europe. */
-var SCN_GOAL_ME=['Filistin','Lübnan','Suriye','Irak','Yemen','İran'];   /* hostile / contested neighbours; Egypt and Jordan (peace treaties) are left out */
+var SCN_GOAL_ME=['Filistin','Lübnan','Suriye','Irak','Yemen','İran'];
 var SCN_EU=['Birleşik Krallık','Fransa','Almanya','İtalya','İspanya','Portekiz','Hollanda','Belçika','Lüksemburg','Danimarka','Norveç','İzlanda','Polonya','Çek Cumhuriyeti',
   'Slovakya','Slovenya','Hırvatistan','Romanya','Bulgaristan','Estonya','Letonya','Litvanya','Finlandiya','İsveç','Yunanistan','Macaristan','Ukrayna','Moldova'];
 var SCN_GOALS={'İsrail':{pers:'aggressive',take:SCN_GOAL_ME,k:.8},'Rusya':{pers:'aggressive',take:['Ukrayna'],k:2}};
 SCN_EU.forEach(function(n){SCN_GOALS[n]={pers:n==='Ukrayna'?'defensive':null,contain:'Rusya',k:.5};});
-var SCN_GOALC={};   /* country index -> goal, built in scnGoalsApply */
+var SCN_GOALC={};
 function scnGoalsApply(){
   SCN_GOALC={};
   Object.keys(SCN_GOALS).forEach(function(n){var c=cIdx(n),g=SCN_GOALS[n];if(!scnLive(c))return;
@@ -148,10 +122,8 @@ function scnGoalsApply(){
     if(g.contain)o.contain=cIdx(g.contain);
     SCN_GOALC[c]=o;
     if(g.pers&&AI_PERS[g.pers]&&c!==me)AIP[c]=g.pers;});
-  /* European states without an explicit personality lean defensive-or-opportunistic, never merchants, so they actually build up against Russia */
   Object.keys(SCN_GOALC).forEach(function(c){if(SCN_GOALC[c].contain>=0&&c!==String(me)&&AIP[c]==='merchant')AIP[c]='defensive';});
 }
-/* is the rival an active threat to Europe? (at war with Ukraine or any European / NATO state) */
 function scnThreatActive(rv){
   if(rv<0||!aiLive(rv))return false;
   return aiWarsOf(rv).some(function(w){return SCN_GOALC[w]&&SCN_GOALC[w].contain===rv;});
@@ -167,7 +139,7 @@ function scnGoalK(ci,o){
   var wu=aiWarUtil;aiWarUtil=function(ci,t,raw){
     var u=wu(ci,t,raw);
     if(SCEN==='real2024'){var g=SCN_GOALC[ci];
-      if(g&&g.take[t.c]&&!aiProvoked(ci,t.c))u/=Math.max(.01,aiPers(ci).unprov);}   /* a declared goal is its own provocation */
+      if(g&&g.take[t.c]&&!aiProvoked(ci,t.c))u/=Math.max(.01,aiPers(ci).unprov);}
     return u;};
   var ai=aiInit;aiInit=function(){var r=ai.apply(this,arguments);if(SCEN==='real2024')scnGoalsApply();return r;};
   var sa=scnApply;scnApply=function(){sa();scnGoalsApply();};

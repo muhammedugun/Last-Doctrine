@@ -1,12 +1,5 @@
-/* ---------- SEA ROUTE NETWORK (naval movement) ----------
-   Ships move ONLY along sea route lines. Nodes = sea points of a SEA_STEP-degree grid (only where findRegion() < 0); an edge joins two
-   neighbouring sea nodes when the straight line between them stays at sea. Every coastal province gets a "sea node" (SEA.port[r]): the nearest
-   sea node to the province, reachable with or without a shipyard. Ships are not tied to a port: they may stop on any point of any line.
-   A position on the network is {e: edge index, s: km from the edge's A end}; the target may be any such point (same as land troops).
-   Built lazily on first use. Land troops keep using 04b-routes.js (they never use these lines). */
 var SEA=null,SEA_STEP=3,SEA_LAT=78,SEA_PICK_PX=16,SEA_SHOW_KM=3500,SEA_VIEW={id:0,list:[]};
 function isNavyUnit(uid){var u=unitOf(uid);return !!u&&u.k==='navy';}
-/* fast land test: regions bucketed by bbox into 2-degree cells (findRegion scans every region and is far too slow for tens of thousands of samples) */
 var SEA_B=null;
 function seaLandAt(lon,lat){
   if(!SEA_B){SEA_B={};WORLD.r.forEach(function(rg,i){var b=rg.b;
@@ -17,9 +10,6 @@ function seaLandAt(lon,lat){
       if(inRing(poly[0],X,Y)){var hole=false;for(var h=1;h<poly.length;h++)if(inRing(poly[h],X,Y)){hole=true;break;}if(!hole)return true;}}}
   return false;
 }
-/* The network itself is PRECOMPUTED (js/data/sea.js, made by tools/gen-sea.js): a 3-degree open-sea lattice, hand-placed strait / canal / enclosed-sea chains
-   (Gibraltar, Bosphorus, Suez, Hormuz, Baltic, Adriatic ...) and one coastal port node per coastal province, joined to the network and to its neighbours by
-   segments that were checked against the map to stay at sea. Here we only turn that data into the runtime structure. */
 function seaBuild(){
   if(SEA)return SEA;
   var D=window.SEA_DATA,nodes=[],edges=[],adj=[],grid={},i;
@@ -35,14 +25,12 @@ function seaBuild(){
   SEA={nodes:nodes,edges:edges,adj:adj,grid:grid,port:port,comp:comp,csz:csz,big:big};return SEA;
 }
 function seaEdgePt(e,s){var E=SEA.edges[e];s=Math.max(0,Math.min(E.L,s));return llLerp(SEA.nodes[E.a],SEA.nodes[E.b],E.L>0?s/E.L:0);}
-/* where a ship produced in province r appears: its sea node (falls back to the province anchor when it has none) */
 function seaPortPoint(r){seaBuild();var n=SEA.port[r];return n===undefined?null:{lon:SEA.nodes[n].lon,lat:SEA.nodes[n].lat};}
-/* nearest point of the sea network within maxKm: {e,s,lon,lat,d} or null */
 function seaSnap(lon,lat,maxKm){
   seaBuild();var cl=Math.max(.15,Math.cos(lat*.017453293)),best=null,bd=1e18;
   SEA.edges.forEach(function(E,ei){
     var P=SEA.nodes[E.a],Q=SEA.nodes[E.b];
-    var lim=maxKm/111+SEA_STEP*1.5;if(Math.abs(P.lat-lat)>lim||Math.abs(llDelta(lon,P.lon))*cl>lim)return; /* far edges are skipped (also avoids the +-180 wrap giving false hits) */
+    var lim=maxKm/111+SEA_STEP*1.5;if(Math.abs(P.lat-lat)>lim||Math.abs(llDelta(lon,P.lon))*cl>lim)return;
     var ax=llDelta(lon,P.lon)*cl,ay=P.lat-lat,bx=llDelta(lon,Q.lon)*cl,by=Q.lat-lat,vx=bx-ax,vy=by-ay,vv=vx*vx+vy*vy,
         u=vv>1e-12?Math.max(0,Math.min(1,-(ax*vx+ay*vy)/vv)):0,px=ax+vx*u,py=ay+vy*u,dd=px*px+py*py;
     if(dd<bd){bd=dd;best={e:ei,s:u*E.L};}});
@@ -51,7 +39,6 @@ function seaSnap(lon,lat,maxKm){
   best.lon=pt.lon;best.lat=pt.lat;best.d=d;return best;
 }
 function seaSub(e,s1,s2){var p=seaEdgePt(e,s2);return[{lon:p.lon,lat:p.lat}];}
-/* shortest sea path between two network points -> waypoint list (without the start point) or null */
 function seaPlan(A,B){
   seaBuild();var R=SEA,EA=R.edges[A.e],EB=R.edges[B.e];
   if(A.e===B.e)return seaSub(A.e,A.s,B.s);
@@ -76,7 +63,7 @@ function seaMoveTo(m,snap){
   if(!from)return TX('Bu gemi deniz rota ağına ulaşamıyor.','This ship cannot reach the sea route network.');
   var wp=seaPlan(from,snap);
   if(!wp)return TX('Bu noktaya giden bir deniz rotası yok.','There is no sea route to that point.');
-  if(from.d>.5)wp.unshift({lon:from.lon,lat:from.lat}); /* ship slightly off the line (e.g. produced in port): first join the network */
+  if(from.d>.5)wp.unshift({lon:from.lon,lat:from.lat});
   wp=wp.filter(function(w,i){return kmBetween(i?wp[i-1]:m,w)>.005;});
   if(!wp.length){m.dest=null;m.path=null;return '';}
   m.path=wp;m.dest={lon:wp[wp.length-1].lon,lat:wp[wp.length-1].lat};return '';
@@ -88,7 +75,6 @@ function seaMoveClick(m,cx,cy){
   if(!sn)return TX('Gemiler yalnızca deniz rota çizgileri üzerinde hareket eder: bir rota çizgisinin üstüne tıkla.','Ships move only along sea route lines: click on a route line.');
   return seaMoveTo(m,sn);
 }
-/* sea lines shown while a ship is in move mode: edges near the ship */
 function seaNetworkPath(m,Wd,Hd,zmin){
   seaBuild();
   if(SEA_VIEW.id!==m.id){SEA_VIEW.id=m.id;SEA_VIEW.list=[];

@@ -1,8 +1,3 @@
-/* ---------- ACCESSIBILITY: motion + screen shake (25-access.js) ----------
-   Reduce motion: "System" follows the OS setting (prefers-reduced-motion), "Reduced" / "Full" override it. It is the single source for cfxCalm()
-   (21b-world-fx.js, used by the camera effects, 24-juice.js and the atmosphere): when reduced there is no shake, zoom punch, camera nudge, slow-mo,
-   vignette pulse, popups, spring bounces, count/tween animation or cloud drift; hit and number flashes become a calm colour fade; CSS panel motion is switched off.
-   Screen shake: its own on/off switch (also turns off the zoom punch). Saved in localStorage 'ld_a11y'. */
 var A11Y={motion:'auto',shake:true};
 try{var _a=JSON.parse(localStorage.getItem('ld_a11y')||'null');if(_a){if(['auto','reduce','full'].indexOf(_a.motion)>=0)A11Y.motion=_a.motion;if(typeof _a.shake==='boolean')A11Y.shake=_a.shake;}}catch(e){}
 function a11ySave(){try{localStorage.setItem('ld_a11y',JSON.stringify(A11Y));}catch(e){}}
@@ -34,7 +29,6 @@ Object.assign(I18N.tr,{a11y:'Erişilebilirlik',motionLbl:'Hareketi azalt',motAut
 })();
 a11yApply();
 
-/* hit flash: a calm red outline fade instead of the white strobe when motion is reduced */
 (function(){var cf=cfxFlash;cfxFlash=function(m){
   if(cfxCalm()){var el=m&&m.el;if(el&&m.vis&&el.animate)el.animate([{boxShadow:'0 0 0 3px rgba(255,120,100,.9)'},{boxShadow:'0 0 0 3px rgba(255,120,100,0)'}],{duration:500});return;}
   return cf.apply(this,arguments);};})();

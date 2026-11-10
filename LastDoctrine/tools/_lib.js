@@ -1,4 +1,3 @@
-/* shared helpers for the sea tools: loads the map, land test, distances */
 const fs=require('fs'),path=require('path'),root=path.join(__dirname,'..')+'/';
 global.window={};
 eval(fs.readFileSync(root+'js/data/world.js','utf8').replace('window.WORLD_DATA=','global.WORLD_DATA='));
@@ -17,7 +16,6 @@ const DR=.017453293;
 function km(a,b){var la1=a.lat*DR,la2=b.lat*DR,s1=Math.sin((la2-la1)/2),s2=Math.sin((b.lon-a.lon)*DR/2),h=s1*s1+Math.cos(la1)*Math.cos(la2)*s2*s2;return 12742*Math.asin(Math.min(1,Math.sqrt(h)));}
 function dl(a,b){var d=b-a;if(d>180)d-=360;if(d<-180)d+=360;return d;}
 function lerp(p,q,t){var lo=p.lon+dl(p.lon,q.lon)*t;if(lo>180)lo-=360;if(lo<-180)lo+=360;return{lon:lo,lat:p.lat+(q.lat-p.lat)*t};}
-/* a segment is clear when no sample (every ~6 km, same lon/lat interpolation the game draws) is on land */
 function clear(A,B){var L=km(A,B),n=Math.max(2,Math.ceil(L/6));for(var i=0;i<=n;i++){var p=lerp(A,B,i/n);if(landAt(p.lon,p.lat))return false;}return true;}
 
 module.exports={WORLD,landAt,km,dl,lerp,clear,DR,root};

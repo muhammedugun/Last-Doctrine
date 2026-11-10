@@ -1,7 +1,3 @@
-/* ---------- UNIT VISUALS ----------
-   Every troop on the map is drawn as a badge: a silhouette of its unit type (inline SVG, 32x24 viewBox, fill = currentColor),
-   level pips, a small health bar and the component count. Badge colour comes from the owner relation class (me / al / en / ne, set in unitsRefresh);
-   the doctrine colour is a small corner tab (data-doc). Overrides bLabel (04-units.js / 13-screens.js) and xpLabel (04e-transport.js). */
 var UNIT_ICON=(function(){
   var W='<circle cx="8" cy="19" r="2.2"/><circle cx="14" cy="19" r="2.2"/><circle cx="20" cy="19" r="2.2"/><circle cx="26" cy="19" r="2.2"/>';
   var T='<path d="M3 17h26l-2 4H5z"/><circle cx="7" cy="19" r="1.4" fill="none" stroke="currentColor" stroke-width="1"/><circle cx="12" cy="19" r="1.4" fill="none" stroke="currentColor" stroke-width="1"/><circle cx="17" cy="19" r="1.4" fill="none" stroke="currentColor" stroke-width="1"/><circle cx="22" cy="19" r="1.4" fill="none" stroke="currentColor" stroke-width="1"/>';

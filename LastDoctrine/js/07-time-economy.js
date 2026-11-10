@@ -1,4 +1,3 @@
-/* ---------- time: 1 real second = 30 game minutes at x1 (TIME_SCALE = 0.5 game hours per real second); game starts 1 Jan 2024 00:00 ---------- */
 var TIME_SCALE=.5,T0=Date.UTC(2024,0,1),tH=0,tSpeed=1,tPaused=false,tLast=performance.now(),tShown=-1,tOn=false;
 var MONTHS_EN=EN_NAMES.months,MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 var clockEl=document.getElementById('clock'),cDate=document.getElementById('cDate'),cHour=document.getElementById('cHour'),
@@ -33,7 +32,6 @@ window.addEventListener('keydown',function(e){
   else if(e.key==='1')setSpeed(1);else if(e.key==='2')setSpeed(2);else if(e.key==='3')setSpeed(4);else if(e.key==='4')setSpeed(8);
 });
 
-/* ---------- buildings: slots (main 5 / side 2), one of each type per province, 3 levels, cost = Para + Malzeme ---------- */
 var MAX_LVL=3,BUILDINGS=[
   {id:'industry',n:'Sanayi Tesisi',c:[100,40],d:'Malzeme üretir',out:'mat',rate:3},
   {id:'finance',n:'Finans Merkezi',c:[120,30],d:'Para üretir (vergi gelirine ek)',out:'money',rate:3},
@@ -43,18 +41,11 @@ var MAX_LVL=3,BUILDINGS=[
   {id:'airbase',n:'Hava Üssü',c:[300,200],d:'Uçak, İHA ve helikopter üretir; uçak ve İHA üssü',mainOnly:true},
   {id:'port',n:'Liman / Tersane',c:[200,120],d:'Donanma birimleri üretir; kara birlikleri buradan nakliye gemisine biner',coast:true}
 ];
-/* a province touching the sea (a border chain with no region on the other side) is coastal */
 var COASTAL=WORLD.r.map(function(){return false;});
 [WORLD.bp,WORLD.kp].forEach(function(a){a.forEach(function(p){if(p[0]<0&&p[1]>=0)COASTAL[p[1]]=true;else if(p[1]<0&&p[0]>=0)COASTAL[p[0]]=true;});});
-/* main provinces take every building; side provinces only the non-mainOnly ones; ports need a coast in both */
-/* provinces the map marks as coastal only through data slivers (no real sea access): no ports there */
 if(window.SEA_DATA&&SEA_DATA.nc)SEA_DATA.nc.forEach(function(r){COASTAL[r]=false;});
 function allowed(r,b){return !(b.mainOnly&&!PROV[r].main)&&!(b.coast&&!COASTAL[r]);}
-/* cost of reaching level L (1 = build, 2 and 3 = upgrades) is the base cost x L */
 var ECO={money:0,mat:0,rp:0,man:0},ECO_START={moneyHours:40,mat:3500,rp:250,manShare:.35},bldSig=null;
-/* ================= APPENDIX A: economy table (VALUES ARE PLACEHOLDERS, change them here) =================
-   Tax income (Money/game hour) = province population (millions) x the country's income coefficient x taxMultiplier
-   Income group = World Bank thresholds (approximate, $) for GDP per capita (GDP / population). */
 var ECON={
   taxMultiplier:1.2,
   incomeGroups:[
@@ -63,23 +54,14 @@ var ECON={
     {name:'Üst-orta gelirli',max:14005,k:1.2},
     {name:'Yüksek gelirli',max:Infinity,k:2}
   ],
-  /* Trade (PLACEHOLDER, tuned during balancing). Weekly gain of country A:
-       Gain_A = baseGain + (E_A+E_B) x k_A x (1 + relationBonus),   k_A = k0 x (0.5 + E_A/(E_A+E_B))
-     E = the country's weekly tax income. relationBonus = max(0, relation points)/100, at most relationBonusMax.
-     The gain from a single agreement cannot exceed capRatio times the country's own weekly tax income. */
   baseGain:300,k0:.008,relationBonusMax:.5,capRatio:.1,
   weekHours:168,
-  /* ONE shared threshold table (the agreement limit and the research slot use the same structure, PLACEHOLDER; research: 2 base slots, 3rd at 3, 4th at 6, 5th at 10 main provinces):
-     base = number of unconditional first slots, needs[i] = number of main provinces required for slot (base+i+1), max = upper limit.
-     A reached limit is permanent and does not drop even if a main province is lost. */
   thresholds:{
     trade:{base:3,max:7,needs:[4,7,11,16]},
     research:{base:2,max:5,needs:[3,6,10]}
   },
-  /* Building costs [Money, Material]: construction (level 1) and upgrades (level 2, 3). Level only increases the effect: production x1 / x1.5 / x2 (LVL_MULT). */
   buildCost:{}
 };
-/* Appendix A.6: cost [Money, Materials] and time (game hours) for level 1 (build), 2 and 3 (upgrades); rates = hourly output per level for production buildings */
 var BLD_TAB={
   industry:{cost:[[500,300],[800,500],[1200,800]],hrs:[12,18,24],rates:[20,40,60]},
   finance:{cost:[[600,400],[900,600],[1400,900]],hrs:[12,18,24],rates:[30,60,90]},
@@ -92,20 +74,13 @@ var BLD_TAB={
 ECON.buildHours={};
 BUILDINGS.forEach(function(b){var t=BLD_TAB[b.id];b.c=t.cost[0].slice();if(t.rates){b.rates=t.rates.slice();b.rate=t.rates[0];}
   ECON.buildCost[b.id]={build:t.cost[0].slice(),up2:t.cost[1].slice(),up3:t.cost[2].slice()};ECON.buildHours[b.id]=t.hrs.slice();});
-/* Appendix A.7 starting stocks: Money = 100 x hourly tax, Materials 10,000, Research Points 500, Manpower = 50% of the cap */
 function startStock(ci){return{money:ECO_START.moneyHours*taxIncome(ci),mat:ECO_START.mat,rp:ECO_START.rp,man:manCap(ci)*ECO_START.manShare};}
 function incomeGroup(ci){var c=COUNTRIES[ci],pc=c.p>0?c.g*1e6/c.p:0,G=ECON.incomeGroups;for(var i=0;i<G.length;i++)if(pc<=G[i].max)return G[i];return G[G.length-1];}
 function provTax(r,ci){return provPop(r)/1e6*incomeGroup(ci).k*ECON.taxMultiplier*eff(r);}
 function taxIncome(ci){var t=0;OWNED[ci].forEach(function(r){t+=provTax(r,ci);});return t;}
-/* ---------- trade and war state ---------- */
 var TRADE={},WAR={},tWeek=0,trdEl=document.getElementById('trd'),rTrade=document.getElementById('rTrade'),trdSig=null;
 function atWar(ci){return !!WAR[ci];}
-/* ---------- province conquest ----------
-   A ground unit counts in a province only if it stands exactly on the province centre (CAP_CENTER_KM tolerance only absorbs float error).
-   Air/naval units never count. Capture needs: owner at war with the attacker, no hostile ground unit (to the attacker) in the centre,
-   and at least one attacking ground unit there. Timer = PROV[r].cap hours, reset to 0 (no pause) if the attacker leaves or an enemy arrives. */
 var CAP_CENTER_KM=2;
-/* two countries are at war: the player's war list, allies of the player count as the player's side */
 function hostile(a,b){
   if(a===b||a<0||b<0)return false;
   var sa=isAlly(a),sb=isAlly(b);
@@ -115,22 +90,20 @@ function hostile(a,b){
   return false;
 }
 function capTime(r){return PROV[r].main?CAP_MAIN:CAP_SIDE;}
-/* province under a unit; cached until the unit moves (point-in-polygon search is the expensive part) */
 function unitRegion(m){if(m._rgLon!==m.lon||m._rgLat!==m.lat){m._rg=findRegion(m.lon,m.lat);m._rgLon=m.lon;m._rgLat=m.lat;}return m._rg;}
-var CAPR={};   /* provinces with a running capture timer (keys), so the per-frame pass skips the thousands of quiet provinces */
+var CAPR={};
 var capAcc=0;
 function advanceCapture(dh){
   if(phase!=='play'||dh<=0)return;
-  capAcc+=dh;if(capAcc<.25)return;dh=capAcc;capAcc=0;   /* capture timers are in hours: a pass every quarter game hour is enough (saves a full unit scan per frame) */
+  capAcc+=dh;if(capAcc<.25)return;dh=capAcc;capAcc=0;
   var atC={},busy={};
   UNITS_ON.forEach(function(m){
     if(!isGroundUnit(m.uid))return;
     var r=unitRegion(m);if(r<0)return;
     if(kmBetween(m,regAnchor(r))>CAP_CENTER_KM)return;
     (atC[r]||(atC[r]=[])).push(m.own);
-    if(m._fight||m._hit)(busy[r]||(busy[r]=[])).push(m.own);   /* capturing troop is in combat */
+    if(m._fight||m._hit)(busy[r]||(busy[r]=[])).push(m.own);
   });
-  /* enemy ground troops standing anywhere in a province also stop a capture there (until they are gone) */
   var gnd={};
   UNITS_ON.forEach(function(m){if(!isGroundUnit(m.uid)||m.xship)return;var r=unitRegion(m);if(r>=0)(gnd[r]||(gnd[r]=[])).push(m.own);});
   var todo={};Object.keys(atC).forEach(function(k){todo[k]=1;});Object.keys(CAPR).forEach(function(k){todo[k]=1;});CAPR={};
@@ -141,7 +114,6 @@ function advanceCapture(dh){
       var cands=list.filter(function(c){return hostile(c,owner);});
       if(cands.length)by=cands.indexOf(keep)>=0?keep:cands[0];
       if(by>=0&&list.some(function(c){return hostile(c,by);}))by=-1;
-      /* no capture while the battle goes on: the capturer is fighting, or enemy ground units are still in the province */
       if(by>=0&&((busy[r]||[]).indexOf(by)>=0||(gnd[r]||[]).some(function(c){return hostile(c,by);})))by=-1;
     }
     if(by<0){pv.capT=null;return;}
@@ -153,14 +125,12 @@ function advanceCapture(dh){
 var REL={},PERM={};
 function mainCount(ci){var n=0;OWNED[ci].forEach(function(r){if(PROV[r].main)n++;});return n;}
 function slotLimit(key,mainN){var t=ECON.thresholds[key];if(!t)return 0;var n=t.base;for(var i=0;i<t.needs.length;i++)if(mainN>=t.needs[i])n=t.base+i+1;return Math.min(n,t.max);}
-/* permanent limit: a value once reached does not drop even if a main province is lost */
 function updateLimits(){if(me<0)return;Object.keys(ECON.thresholds).forEach(function(k){if(ECON.thresholds[k])PERM[k]=Math.max(PERM[k]||0,slotLimit(k,mainCount(me)));});}
 function tradeLimit(){updateLimits();return PERM.trade||ECON.thresholds.trade.base;}
 function tradeCount(){return Object.keys(TRADE).filter(function(k){return !DEAD[+k];}).length;}
 function nextNeed(key){var t=ECON.thresholds[key],cur=PERM[key]||t.base;return cur>=t.max?0:t.needs[cur-t.base];}
-function relation(ci){return me>=0?relScore(me,ci):0;}   /* total relation score with the player, -50..+50 (14-diplomacy.js) */
+function relation(ci){return me>=0?relScore(me,ci):0;}
 function weeklyTax(ci){return taxIncome(ci)*ECON.weekHours;}
-/* weekly gain of country a from its agreement with b */
 function tradeGain(a,b){
   var ea=weeklyTax(a),eb=weeklyTax(b),sum=ea+eb;if(!(sum>0))return 0;
   var ka=ECON.k0*(.5+ea/sum),bonus=Math.min(ECON.relationBonusMax,Math.max(0,relation(a===me?b:a))/100);
@@ -215,9 +185,7 @@ function renderTrade(force){
     l.appendChild(sp);if(full)l.appendChild(sm);d.appendChild(l);bt.textContent=TX('Anlaşma yap','Make deal');bt.disabled=full;bt.addEventListener('click',function(){signTrade(ci);});d.appendChild(bt);}
   trdEl.appendChild(d);
 }
-/* manpower is a stock spent on military units. Cap = total population (millions) x 10; it refills MAN_REGEN of the cap every game hour (about 42 days from empty).
-   A country's population is shared out over its provinces by VP weight and travels with a province when it changes hands, so conquest raises the cap. War losses never reduce population. */
-var MAN_CAP_PER_M=8,MAN_REGEN=.0006,PPOP=null,POP_W_MAIN=3,POP_W_SIDE=1;   /* no city data: country population is split over provinces by weight main 3 / side 1 (Appendix A.7) */
+var MAN_CAP_PER_M=8,MAN_REGEN=.0006,PPOP=null,POP_W_MAIN=3,POP_W_SIDE=1;
 function provPop(r){
   if(!PPOP){PPOP=WORLD.r.map(function(rg,i){var ci=rg.c,tot=0;var pw=function(q){return PROV[q].main?POP_W_MAIN:POP_W_SIDE;};REG_OF[ci].forEach(function(q){tot+=pw(q);});return tot>0?COUNTRIES[ci].p*pw(i)/tot:0;});}
   return PPOP[r];

@@ -1,9 +1,7 @@
-/* Main menu / title screen. Shown on load over the slowly spinning globe.
-   New game -> country select; Continue / Load -> reuses loadGame() from 13-screens.js. Esc in country select returns here. */
 var mmEl=document.createElement('div');mmEl.id='mainMenu';mmEl.setAttribute('role','dialog');mmEl.setAttribute('aria-labelledby','mmTitle');
 document.body.appendChild(mmEl);
 var MM_Z=1.12,MM_X=.68;
-var mmView='home',mmMsg='',SCEN='classic';   /* scenario: 'classic' | 'real2024' (see 22-scenario-2024.js) */
+var mmView='home',mmMsg='',SCEN='classic';
 function mmSaves(){var a=[];[1,2,3].forEach(function(s){var d=null;try{d=JSON.parse(localStorage.getItem('ld_save_'+s));}catch(e){}
   if(d&&typeof COUNTRIES!=='undefined'&&COUNTRIES[d.me])a.push({s:s,d:d});});return a;}
 function mmRender(){
@@ -29,7 +27,7 @@ function mmRender(){
   mmEl.innerHTML=h+'</div>';
   var f=mmEl.querySelector('button:not([disabled])');if(f&&!mmEl.hidden)f.focus({preventScroll:true});
 }
-function mmRandomView(){   /* start the backdrop globe over a random country each time the menu opens */
+function mmRandomView(){
   try{var A=(ANCH&&ANCH.length?ANCH:labelAnchors()).filter(function(a){return a&&isFinite(a.lon)&&isFinite(a.lat)&&a.area>20000;});
     if(!A.length)return;var a=A[Math.floor(Math.random()*A.length)];
     spin.rotation.y=-Math.PI/2-a.lon*.017453293;MM_X=Math.max(-1.1,Math.min(1.1,a.lat*.017453293));pivot.rotation.x=MM_X;fly=null;}catch(e){}}
@@ -49,28 +47,23 @@ mmEl.addEventListener('click',function(e){var b=e.target.closest('button');if(!b
   else if(m==='back'){mmView='home';mmRender();}
   else if(m==='set')toggleSettings(true);
 });
-/* Esc: load list -> home; country select -> main menu (not while settings/modals are open) */
 window.addEventListener('keydown',function(e){
   if(e.key!=='Escape'||!setEl.hidden||document.querySelector('.modal:not([hidden])'))return;
   if(!mmEl.hidden){if(mmView!=='home'){mmView='home';mmRender();}return;}
   if(phase==='select'&&!/INPUT/.test(e.target.tagName)){mmShow();}
 });
-/* "Main menu" button inside the in-game menu */
 (function(){var o=gmM.b;
   new MutationObserver(function(){var offs=o.querySelector('.offs');if(!offs||offs.querySelector('[data-mm]'))return;
     var b=document.createElement('button');b.type='button';b.setAttribute('data-mm','1');b.textContent=TX('Ana menü','Main menu');offs.insertBefore(b,offs.firstChild);}).observe(o,{childList:true});
   o.addEventListener('click',function(e){var b=e.target.closest('[data-mm]');if(!b)return;e.stopPropagation();
     scClose(gmM.o);if(phase==='play')document.getElementById('meChange').click();mmShow();},true);})();
-/* language change re-renders */
 var _mmLR=langRefresh;langRefresh=function(){_mmLR();if(!mmEl.hidden)mmRender();};
-/* close-up globe behind the menu: eases to a zoomed view and rotates slowly */
 (function spinIdle(){requestAnimationFrame(spinIdle);if(mmEl.hidden||document.hidden)return;
   var calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(!calm)spin.rotation.y+=.0002;
   camera.position.z+=(MM_Z-camera.position.z)*.04;pivot.rotation.x+=(MM_X-pivot.rotation.x)*.04;})();
 mmShow();
 
-/* backdrop: soft nebula tint + vignette over the zoomed-in globe */
 (function(){
   var bg=document.createElement('div');bg.id='mmBg';bg.setAttribute('aria-hidden','true');
   bg.innerHTML='<div class="mmNeb"></div><div class="mmVig"></div><i class="mmFoot"></i>';

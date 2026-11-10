@@ -1,4 +1,3 @@
-/* ---------- screens: troop panel extras + stats (5), research (6), diplomacy (7), country pick (8), game menu (9) ---------- */
 function scEl(tag,cls,html,parent){var e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;if(parent)parent.appendChild(e);return e;}
 function scClamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function scModal(id){var o=scEl('div','modal');o.id=id;o.hidden=true;var b=scEl('div','mbox',null,o),h=scEl('header','mh','<b></b><button type="button" class="mx" aria-label="x">×</button>',b),body=scEl('div','mb',null,b);
@@ -8,22 +7,16 @@ window.addEventListener('keydown',function(e){if(e.key==='Escape'){var o=documen
 var SC_ICO={rs:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8"/>',dp:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',st:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',mn:'<path d="M4 7h16M4 12h16M4 17h16"/>'};
 var scSide=scEl('nav',null,null,document.body);scSide.id='sidebtns';scSide.hidden=true;
 function scSideBtn(k,tip,fn){var b=scEl('button',null,'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+SC_ICO[k]+'</svg>',scSide);b.type='button';b._tip=tip;b.onclick=function(){fn();b.blur();};return b;}
-/* ===== 6. research ===== (spec: Research System. Values = PLACEHOLDERS for balancing)
-   22 units x 3 steps (L1 = unlock, L2, L3), each step an item {unit, level, hours, money, rp}; prerequisite = the previous level of the SAME unit.
-   Cost tier is taken from the unit's production cost (Money+Material). Cost is paid up front. Slots: ECON.thresholds.research (shared table with trade, see 07). */
 ECON.research={
-  /* Appendix A.5: research tier of a unit = UNITS[].rt (0 Ucuz / 1 Orta / 2 Pahalı / 3 Çok pahalı); per tier [unlock, level 2, level 3] */
   names:['Ucuz','Orta','Pahalı','Çok pahalı'],
   money:[[200,300,450],[500,750,1100],[1200,1800,2600],[3000,4500,6500]],
   rp:[[100,150,225],[250,375,550],[600,900,1300],[1500,2250,3250]],
   hours:[[24,36,48],[48,72,96],[96,144,192],[168,240,336]],
-  refund:.6                                      /* fixed share returned on cancel, floored */
+  refund:.6
 };
-/* starting technology: derived from the nation's tier (income group index 0..3, stands in for Appendix A.8) + manual 2024 inventories for the top 15 economies (+ Türkiye) */
 var RS_IDS=['infantry','mechanized','air_assault','special_forces','recon_vehicle','light_tank','tank','tank_destroyer','howitzer','mlrs','air_defense','missile_launcher','recon_heli','attack_heli','fighter','ground_support','bomber','uav','uav_unarmed','frigate','destroyer','submarine'];
-/* Appendix A.8: starting level by technology tier (1-3, from GDP) and research tier (0 Ucuz .. 3 Çok pahalı) */
 var RS_START=[[1,0,0,0],[2,1,0,0],[3,2,1,0]];
-ECON.techTier=[[1000000,3],[100000,2],[0,1]];   /* GDP (million $) -> technology tier; PLACEHOLDER thresholds (the spec derives the tier from Natural Earth GDP) */
+ECON.techTier=[[1000000,3],[100000,2],[0,1]];
 var RS_TIER_CACHE={};
 function rsTierTech(tier){if(RS_TIER_CACHE[tier])return RS_TIER_CACHE[tier];var t={};RS_IDS.forEach(function(u){var l=RS_START[tier-1][unitOf(u).rt|0];if(l>0)t[u]=l;});return RS_TIER_CACHE[tier]=t;}
 function rsAll(l,o){var t={};RS_IDS.forEach(function(u){t[u]=l;});for(var k in o)t[k]=o[k];return t;}
@@ -50,10 +43,9 @@ function rsTechOf(ci){
   var g=o?o.g:0,T=ECON.techTier,tier=1;for(var i=0;i<T.length;i++)if(g>=T[i][0]){tier=T[i][1];break;}return rsTierTech(tier);
 }
 var RS={done:{},act:[],me:-1},rsTab='infantry',rsSig='';
-/* units already known at the start count as researched; seeded lazily once per chosen country */
 function rsEnsure(){
   if(phase!=='play'||me<0||RS.me===me)return;
-  RS.me=me;RS.done['infantry:1']=true;   /* new game: only basic infantry is unlocked */
+  RS.me=me;RS.done['infantry:1']=true;
 }
 function rsHas(uid,l){rsEnsure();return !!RS.done[uid+':'+l];}
 function rsLv(uid){var l=0;for(var i=1;i<=MAX_LVL;i++){if(rsHas(uid,i))l=i;else break;}return l;}
@@ -68,7 +60,6 @@ function rsStart(uid,l){
   if(phase!=='play'||!rsCan(uid,l)||RS.act.length>=rsSlots()||ECO.money<it.money||ECO.rp<it.rp)return false;
   ECO.money-=it.money;ECO.rp-=it.rp;RS.act.push({u:uid,l:l,left:it.h,tot:it.h,pm:it.money,pr:it.rp});resShown='';drawRes();rsRender(true);return true;
 }
-/* cancel: fixed 60% of the money and RP paid is refunded (floored), the rest is lost, regardless of progress; the slot is freed */
 function rsCancel(i){
   var a=RS.act[i];if(!a||phase!=='play')return false;
   ECO.money+=Math.floor(a.pm*ECON.research.refund);ECO.rp+=Math.floor(a.pr*ECON.research.refund);
@@ -80,15 +71,12 @@ var _ap=advanceProduction;advanceProduction=function(dh){_ap(dh);var ch=false;
 var _rw=resetWorld;resetWorld=function(){_rw();RS={done:{},act:[],me:-1};PASS={};};
 var _uob=unitsOfB;unitsOfB=function(b){return _uob(b).filter(function(u){return phase!=='play'||rsUnlocked(u.id);});};
 var _qu=queueUnit;queueUnit=function(r,bid,uid){if(!rsUnlocked(uid))return false;return _qu(r,bid,uid);};
-queueLv=function(o,uid){return Math.min(Math.max(o.l,1),MAX_LVL,rsLv(uid)||1);};   /* the troop level is also limited by the researched level */
+queueLv=function(o,uid){return Math.min(MAX_LVL,Math.max(rsLv(uid),1));};
 var rsM=scModal('research');
-/* ---- research window (reference layout): doctrine header, icon class tabs, unit rows x 3 research steps, current researches + details on the right ---- */
 var RS_CLS_ICON={infantry:'infantry',armor:'tank',longrange:'howitzer',heli:'attack_heli',aircraft:'fighter',navy:'destroyer'},rsSel='',rsStar='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.2 5.8 20.9l1.6-7L2 9.2l7.1-.6z"/></svg>';
 rsM.o.querySelector('.mbox').classList.add('rsx');
 rsM.b.addEventListener('click',function(e){var t=e.target.closest('[data-rs],[data-rc]');if(!t)return;
   if(t.hasAttribute('data-rc')){rsCancel(+t.getAttribute('data-rc'));}else{var k=t.getAttribute('data-rs').split(':');rsStart(k[0],+k[1]);}});
-/* BUG FIX: the open research window is re-rendered every 300 ms (money changes continuously), which replaced the buttons between mousedown and mouseup,
-   so the 'click' was lost. Tabs and tiles act on pointerdown and re-rendering is frozen while the pointer is held. */
 var rsHeld=false;
 rsM.b.addEventListener('pointerdown',function(e){rsHeld=true;var t=e.target.closest('[data-tab],[data-sel]');if(!t)return;
   if(t.hasAttribute('data-tab'))rsTab=t.getAttribute('data-tab');else rsSel=t.getAttribute('data-sel');rsRender(true);});
@@ -137,7 +125,6 @@ function rsRender(force){
   if(h!==rsSig||force){rsSig=h;var sc=rsM.b.querySelector('.rrows'),st=sc?sc.scrollTop:0;rsM.b.innerHTML=h;sc=rsM.b.querySelector('.rrows');if(sc)sc.scrollTop=st;}
 }
 scSideBtn('rs',TX('Araştırma','Research'),function(){rsM.o.hidden=false;rsRender(true);});
-/* ===== 5. troop panel extras + stats screen ===== */
 var stM=scModal('stats'),stTab='infantry',stLv=1,scMsg='',splitN=1;
 stM.b.addEventListener('click',function(e){var t=e.target.closest('[data-tab],[data-lv]');if(!t)return;if(t.hasAttribute('data-tab'))stTab=t.getAttribute('data-tab');else stLv=+t.getAttribute('data-lv');stRender();});
 function stRender(){
@@ -159,7 +146,6 @@ function stRender(){
 function stOpen(uid){var u=uid&&unitOf(uid);if(u)stTab=u.k;stM.o.hidden=false;stRender();}
 bLabel=function(m){var u=unitOf(m.uid);if(m.xship){xpLabel(m);return;}m.el.textContent=unitLabel(m);m.el.dataset.doc=doctrineOf(m.own);m.el.title=unitName(m.uid,m.lv,m.own)+' ('+u.n+') · '+doctrineName(doctrineOf(m.own))+TX(' · Seviye ',' · Level ')+m.lv+TX(' · bileşen ',' · components ')+(m.cp||1)+TX(' · can ',' · HP ')+fmtN(m.hp)+' / '+fmtN(m.max);
   if((m.cp||1)>=2){var b=document.createElement('i');b.className='cpb';b.textContent=m.cp;m.el.appendChild(b);}};
-/* split: the new troop gets n components and floor(hp/cp*n) health, the original keeps the rest (total health preserved) */
 function scSplitHp(m,n){var cp=m.cp||1,h=Math.floor(m.hp/cp*n+1e-9);return[h,m.hp-h];}
 function scSplit(m,n){
   var cp=m.cp||1;if(m.dest||n<1||n>=cp)return;
@@ -184,14 +170,11 @@ var _tp=troopPanel;troopPanel=function(force){
     var bb=scEl('button',null,TX('Böl','Split'),sp);bb.type='button';bb.onclick=function(){scSplit(m,splitN);troopSig='';troopPanel(true);};}
   if(scMsg)scEl('small',null,esc(scMsg),ex);
 };
-/* ===== 7. diplomacy ===== */
 var PASS={},dpAid={res:'money',amt:500},dpSel=-1,dpMsg='',dpQ='',dpM=scModal('diplo'),dpSig='';
-/* reliability (9.2, 14-diplomacy.js) as a percentage; other countries judge OUR reliability when we make an offer */
 function dpTrust(c){return Math.round(reliab(c)*100);}
-function dpSetRel(c,v){relSetTotal(c,v);}   /* kept for compatibility; the rules use relAddEv / relFloor (14-diplomacy.js) */
-var dpCnt=null;   /* pending counter-offer {from,kind,c}: shown with Accept / Decline */
+function dpSetRel(c,v){relSetTotal(c,v);}
+var dpCnt=null;
 function dpKindName(k){return{trade:TX('ticaret anlaşması','trade agreement'),peace:TX('barış','peace'),pass:TX('askeri geçiş izni','military access'),ally:TX('ittifak','alliance')}[k];}
-/* the other side agreed: carry the proposal out */
 function dpApply(kind,c){
   var rel=relation(c);
   if(kind==='trade'){signTrade(c);dpMsg=TX('Ticaret anlaşması imzalandı.','Trade deal signed.');}
@@ -199,8 +182,6 @@ function dpApply(kind,c){
   else if(kind==='pass'){PASS[c]=1;dpMsg=TX('Askeri geçiş izni verildi.','Military access granted.');}
   else if(kind==='peace'){setWar(c,false);relFloor(me,c,RELC.peaceFloor);var tb=dipTurnBack(c);dpMsg=TX('Barış yapıldı. Sınırlar değişmedi.','Peace made. Borders are unchanged.')+(tb?TX(' '+tb+' birlik sınırdan geri döndü.',' '+tb+' unit(s) turned back before the border.'):'');}
 }
-/* judge a proposal with the persuasion formula (9.3): accept / counter-offer / reject */
-/* a proposal is not answered at once: it waits DP_DELAY game hours and is judged by dpProcess, which only runs while the game is NOT paused */
 var DP_DELAY=3,DPQ=[];
 function dpPropose(kind,c){
   if(DPQ.some(function(q){return q.kind===kind&&q.c===c;})){dpMsg=TX('Teklif zaten yanıt bekliyor.','This proposal is already awaiting a response.');return;}
@@ -249,7 +230,7 @@ function dpOffer(kind,c){
   }else if(kind==='pass'){
     if(PASS[c]){delete PASS[c];dpMsg=TX('Askeri geçiş izni geri alındı.','Military access revoked.');}
     else if(atWar(c))dpMsg=no+TX('savaştasınız.','you are at war.');
-    else if(ALLY[c]){PASS[c]=1;dpMsg=TX('Askeri geçiş izni verildi.','Military access granted.');}   /* allies always grant access */
+    else if(ALLY[c]){PASS[c]=1;dpMsg=TX('Askeri geçiş izni verildi.','Military access granted.');}
     else dpPropose('pass',c);
   }else if(kind==='peace'){
     dpPropose('peace',c);
@@ -262,7 +243,7 @@ function dpOffer(kind,c){
   tradeChanged();dpSig='';dpRender(true);
 }
 var dpPendCnt=null;
-(function(){var rw=resetWorld;resetWorld=function(){rw();DPQ=[];};})();   /* the counter-offer currently shown (survives re-renders until the next offer) */
+(function(){var rw=resetWorld;resetWorld=function(){rw();DPQ=[];};})();
 dpM.b.addEventListener('click',function(e){var t=e.target.closest('[data-c],[data-o],[data-ar],[data-aa]');if(!t)return;if(t.hasAttribute('data-c')){dpSel=+t.getAttribute('data-c');dpMsg='';dpPendCnt=null;}else if(t.hasAttribute('data-ar')){dpAid.res=t.getAttribute('data-ar');}else if(t.hasAttribute('data-aa')){dpAid.amt=+t.getAttribute('data-aa');}else dpOffer(t.getAttribute('data-o'),dpSel);dpSig='';dpRender(true);});
 dpM.b.addEventListener('input',function(e){if(e.target.id==='dpQ'){dpQ=e.target.value;dpSig='';dpRender(true);var q=document.getElementById('dpQ');q.focus();q.setSelectionRange(dpQ.length,dpQ.length);}});
 function dpRender(force){
@@ -281,7 +262,6 @@ function dpRender(force){
   h+='</div></div>';
   if(force||h!==dpSig){dpSig=h;dpM.b.innerHTML=h;}
 }
-/* persuasion preview (9.3): the score each proposal would get now (>= 0 accepted, -25..0 counter-offer, below -25 refused) */
 function dpPersHtml(c){
   var ks=atWar(c)?['peace']:['trade','pass','ally'],nm={trade:TX('Ticaret','Trade'),peace:TX('Barış','Peace'),pass:TX('Geçiş','Access'),ally:TX('İttifak','Alliance')},r0=dipPersuasion(ks[0],c);
   var t=ks.map(function(k){return nm[k]+' '+Math.round(dipPersuasion(k,c).p);}).join(' · ');
@@ -297,8 +277,6 @@ function dpAidHtml(c){
   return h+'</div><div class="offs"><button type="button" data-o="aid">'+TX('Yardım gönder','Send aid')+'</button></div>';
 }
 scSideBtn('dp',TX('Diplomasi','Diplomacy'),function(){dpM.o.hidden=false;dpRender(true);});
-/* military passage warning, border crossing, peace turn-back, reliability and aid: see 14-diplomacy.js */
-/* ===== 8. country pick ===== */
 var pk=scEl('div',null,null,document.body);pk.id='pick';
 pk.innerHTML='<div class="pkl"><h2></h2><input id="pkQ" type="search" autocomplete="off"><div id="pkList"></div><button type="button" id="pkRnd"></button></div><div class="pkd" id="pkD"></div>';
 var pkQ=document.getElementById('pkQ'),pkList=document.getElementById('pkList'),pkD=document.getElementById('pkD'),pkRnd=document.getElementById('pkRnd');
@@ -324,7 +302,6 @@ pkQ.addEventListener('input',pkRender);
 pkRnd.addEventListener('click',function(){pickFromList(PLAY[Math.floor(Math.random()*PLAY.length)]);});
 var _pc=pickCountry;pickCountry=function(ri){_pc(ri);pkRender();};
 pkRender();
-/* ===== 9. game menu: save / load / settings ===== */
 var gmM=scModal('gmenu'),gmMsg='',gmWasPaused=false;
 function scMenuPause(on){if(on){gmWasPaused=tPaused;if(!tPaused&&tOn)togglePause();}else if(!gmWasPaused&&tPaused&&tOn)togglePause();}
 function snapGame(){
@@ -360,13 +337,11 @@ gmM.b.addEventListener('click',function(e){var t=e.target.closest('button');if(!
 function gmOpen(){gmMsg='';scMenuPause(true);gmM.o.hidden=false;gmRender();}
 scSideBtn('mn',TX('Menü','Menu'),gmOpen);
 var gmB=document.createElement('button');
-/* sync: side buttons visible in play, pick screen in select, live refresh of open screens */
 setInterval(function(){
   var play=phase==='play'&&me>=0;scSide.hidden=!play;document.body.classList.toggle('selecting',phase==='select');
   Array.prototype.forEach.call(scSide.children,function(b){b.title=b._tip;b.setAttribute('aria-label',b._tip);});
   if(!play){['research','diplo','stats'].forEach(function(id){document.getElementById(id).hidden=true;});}
   rsRender();dpRender();
 },300);
-/* the select-phase menu entry: settings button already exists; open the game menu with M */
 window.addEventListener('keydown',function(e){if(e.key==='m'&&!/INPUT/.test(e.target.tagName)&&phase==='play')gmOpen();});
-airInstall(); /* Air Base loss handling wraps transferProvince */
+airInstall();

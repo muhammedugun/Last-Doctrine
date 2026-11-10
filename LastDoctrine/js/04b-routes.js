@@ -1,12 +1,3 @@
-/* ---------- ROUTE NETWORK (ground movement) ----------
-   Ground troops (class infantry / armor / longrange) move ONLY along route lines between provinces.
-   - Nodes = province centres (regAnchor). An edge joins two ADJACENT provinces (shared province or country border arc) and is a polyline
-     centre A -> point on the shared border -> centre B, so routes cross borders exactly on the border.
-   - A position on the network is {e: edge index, s: km from the edge's A end}. A troop may stand on a node (province centre) OR anywhere on an edge
-     (e.g. a few km before a province: recon, ambush, taking position). The destination may be any such point.
-   - Clicking while giving a move order is valid only within ROUTE_PICK_PX pixels of a route line; the nearest point on the line becomes the target.
-   - The path (m.path = list of waypoints) is the shortest route over the network (Dijkstra) from the troop's current point to the target point.
-   Air and naval troops are unchanged (free movement). */
 var RT=null,RT_CELL=2,ROUTE_PICK_PX=16,ROUTE_NEAR_KM=3,ROUTE_SHOW_KM=3500,RT_VIEW={id:0,list:[]};
 function isGroundUnit(uid){var u=unitOf(uid);return !!u&&(u.k==='infantry'||u.k==='armor'||u.k==='longrange');}
 function llDelta(a,b){var d=b-a;if(d>180)d-=360;if(d<-180)d+=360;return d;}
@@ -37,7 +28,6 @@ function routeBuild(){
 function routeEdgePt(e,s){var E=RT.edges[e];s=Math.max(0,Math.min(E.L,s));
   if(s<=E.len[1]){return llLerp(E.pts[0],E.pts[1],E.len[1]>0?s/E.len[1]:0);}
   var l=E.len[2]-E.len[1];return llLerp(E.pts[1],E.pts[2],l>0?(s-E.len[1])/l:1);}
-/* nearest point of the network within maxKm of lon/lat: {e,s,lon,lat,d} or null */
 function routeSnap(lon,lat,maxKm){
   routeBuild();
   var c=routeCell(lon,lat),cl=Math.max(.15,Math.cos(lat*.017453293)),
@@ -55,13 +45,9 @@ function routeSnap(lon,lat,maxKm){
   var pt=routeEdgePt(best.e,best.s),d=kmBetween({lon:lon,lat:lat},pt);if(d>maxKm)return null;
   best.lon=pt.lon;best.lat=pt.lat;best.d=d;return best;
 }
-/* waypoints along edge e from distance s1 (exclusive) to s2 (inclusive); the border vertex is included when it lies in between */
 function routeSub(e,s1,s2){var E=RT.edges[e],out=[],v=E.len[1];
   if((s1<v&&s2>v)||(s1>v&&s2<v))out.push({lon:E.mid.lon,lat:E.mid.lat});
   var p=routeEdgePt(e,s2);out.push({lon:p.lon,lat:p.lat});return out;}
-/* shortest path between two network points -> waypoint list (without the start point), or null when not connected */
-/* PASS_PEN: extra cost (km) for every province a player's troop would have to enter WITHOUT permission (no alliance / military access / war).
-   Huge on purpose: the planner first minimises the number of such provinces, then the distance. If every route needs permission, the shortest of them is used. */
 var PASS_PEN=20000;
 function routePlan(A,B,mv){
   routeBuild();var R=RT,EA=R.edges[A.e],EB=R.edges[B.e];
@@ -86,8 +72,6 @@ function routePlan(A,B,mv){
   out=out.concat(routeSub(B.e,bestEnd===EB.a?0:EB.L,B.s));
   return out;
 }
-/* order a ground troop to the given network point; returns '' or an error text.
-   No land route to the point (another landmass) -> automatic sea transport (04e-transport.js: xpOrder). noXp = never use a ship (troops that just landed). */
 function groundMoveTo(m,snap,noXp){
   m.xp=null;
   var from=routeSnap(m.lon,m.lat,40);
@@ -98,21 +82,18 @@ function groundMoveTo(m,snap,noXp){
   if(!wp.length){m.dest=null;m.path=null;return '';}
   m.path=wp;m.dest={lon:wp[wp.length-1].lon,lat:wp[wp.length-1].lat};return '';
 }
-/* generic move command (UI and console API): ground = snapped to the nearest route point, others = free */
 function moveTroopTo(m,lon,lat){
   if(isGroundUnit(m.uid)){var sn=routeSnap(lon,lat,1e9);if(!sn)return TX('Rota ağında hedef bulunamadı.','No route point found.');return groundMoveTo(m,sn);}
   if(isJet(m)||isHeli(m))return airMoveTo(m,lon,lat);
   if(isNavyUnit(m.uid)){var sw=seaSnap(lon,lat,1e9);if(!sw)return TX('Deniz rotası bulunamadı.','No sea route found.');return seaMoveTo(m,sw);}
   m.path=null;m.dest={lon:+lon,lat:+lat};return '';
 }
-/* the target of a click while a ground troop is in move mode: {sn} (a route point) or {err}.
-   The click must hit a route line, OR be on open sea: then the target is the coastal province closest to that point (xpSeaTarget). */
 function groundClickTarget(m,cx,cy){
   var p=pickLL(cx,cy);if(!p)return{err:TX('Hedef gezegenin üzerinde olmalı.','The target must be on the planet.')};
   var q=pickLL(cx+ROUTE_PICK_PX,cy)||pickLL(cx-ROUTE_PICK_PX,cy),tol=q?kmBetween(p,q):150;
+  if(findRegion(p.lon,p.lat)<0){var qs=pickLL(cx+SEA_PICK_PX,cy)||pickLL(cx-SEA_PICK_PX,cy),tl=qs?kmBetween(p,qs):150,ssn=seaSnap(p.lon,p.lat,Math.max(15,tl));if(ssn)return{sea:ssn};}
   var sn=routeSnap(p.lon,p.lat,Math.max(8,tol));
   if(sn){
-    /* a click near a province centre targets the centre itself (capture only starts exactly on the centre) */
     var cr=findRegion(sn.lon,sn.lat),E=RT.edges[sn.e],cands=[E.a,E.b];if(cr>=0&&cands.indexOf(cr)<0)cands.push(cr);
     var bestC=-1,bdC=Math.max(tol*1.5,12);
     cands.forEach(function(r){var d=Math.min(kmBetween(p,regAnchor(r)),kmBetween(sn,regAnchor(r)));if(d<=bdC){bdC=d;bestC=r;}});
@@ -123,10 +104,10 @@ function groundClickTarget(m,cx,cy){
 }
 function groundMoveClick(m,cx,cy){
   var t=groundClickTarget(m,cx,cy);if(t.err)return t.err;
+  if(t.sea){m.xp=null;return xpSeaOrder(m,t.sea);}
   return groundMoveTo(m,t.sn);
 }
 function routeRemain(m){var d=0,p=m;(m.path||[m.dest]).forEach(function(w){d+=kmBetween(p,w);p=w;});return d;}
-/* where is this ground troop? (cached, the panel asks every frame) */
 function routeLocText(m){
   var now=performance.now();if(m._lt!==undefined&&now-m._ltAt<400)return m._lt;
   var sn=routeSnap(m.lon,m.lat,40),tx='';
@@ -136,7 +117,6 @@ function routeLocText(m){
     else tx=TX('Yolda: ','On the road: ')+ra+' – '+rb+' ('+fmtN(Math.min(sn.s,E.L-sn.s))+TX(' km eyalete',' km from province')+')';}
   m._lt=tx;m._ltAt=now;return tx;
 }
-/* network lines shown while a ground troop is in move mode: only edges near the troop (clicks are valid everywhere on the network) */
 function routeNetworkPath(m,Wd,Hd,zmin){
   routeBuild();
   if(RT_VIEW.id!==m.id){RT_VIEW.id=m.id;RT_VIEW.list=[];

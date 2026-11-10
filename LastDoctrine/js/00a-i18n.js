@@ -1,4 +1,3 @@
-/* i18n: language dictionary + settings. Loaded before boot. Use t('key') for any UI text. */
 var I18N={
 tr:{
 title:'Last Doctrine: 3D dünya prototipi',canvas:'Etkileşimli 3D dünya',hint:'Döndürmek için sürükle, bilgi için bir bölgeye tıkla. Shift+sürükle: alan seç · Ctrl+tık: gruba ekle.',close:'Kapat',
@@ -26,7 +25,6 @@ var LANGS=[{id:'en',label:'English'},{id:'tr',label:'Türkçe'}];
 var LANG=(function(){try{var s=localStorage.getItem('ld_lang');if(I18N[s])return s;}catch(e){}
   return /^tr/i.test(navigator.language||'')?'tr':'en';})();
 function t(k){return (I18N[LANG]&&I18N[LANG][k])||I18N.en[k]||k;}
-/* applies data-i18n (text), data-i18n-aria, data-i18n-title, data-i18n-ph (placeholder) */
 function applyLang(){
   document.documentElement.lang=LANG;document.title=t('title');
   [['data-i18n',null],['data-i18n-aria','aria-label'],['data-i18n-title','title'],['data-i18n-ph','placeholder']].forEach(function(p){
@@ -36,7 +34,6 @@ function applyLang(){
   if(typeof onLangChange==='function')onLangChange();
 }
 function setLang(l){if(!I18N[l])return;LANG=l;try{localStorage.setItem('ld_lang',l);}catch(e){}applyLang();}
-/* inline pair helper + locale + English names for the Turkish data tables (getters swap by LANG) */
 function TX(tr,en){return LANG==='tr'?tr:en;}
 function LOCALE(){return LANG==='tr'?'tr-TR':'en-US';}
 var EN_NAMES={

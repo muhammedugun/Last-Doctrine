@@ -1,16 +1,9 @@
-/* ---- doctrines and unit level names ----
-   Two doctrines: 'w' (Western) and 'e' (Eastern). Every country has ONE fixed doctrine (no selection screen, nobody chooses):
-   the player's country and AI countries use their own country's doctrine. Doctrine only changes names / look of units; stats are shared.
-   Country table (Appendix B equivalent): DOC_EAST below, keyed by the country name used in WORLD data. Any country NOT listed = Western. */
-/* Appendix B: the countries listed here use the Eastern doctrine (ISO codes of the map data, WORLD.c[].k); every other country is Western.
-   DOC_ALIAS maps spec codes that differ in the map data (South Sudan SSD -> SDS); DOC_DEP lets a dependent territory follow its sovereign (Hong Kong / Macau -> China). */
 var DOC_EAST=['BLR','RUS','SRB','ARM','CHN','PRK','IRN','IRQ','SYR','YEM','AFG','IND','PAK','BGD','LKA','NPL','BTN','MMR','LAO','KHM','VNM','MNG','KAZ','KGZ','TJK','TKM','UZB','PSX',
   'DZA','LBY','SDN','SSD','ERI','ETH','AGO','ZWE','ZMB','MOZ','NAM','TZA','UGA','BDI','MLI','BFA','NER','TCD','CAF','COG','GNQ','GIN','MRT','MDG','VEN','CUB','NIC','BOL'];
 var DOC_ALIAS={SSD:'SDS'},DOC_DEP={HKG:'CHN',MAC:'CHN'};
 var DOC_EAST_SET={};DOC_EAST.forEach(function(k){DOC_EAST_SET[DOC_ALIAS[k]||k]=1;});
 function doctrineOf(ci){var c=WORLD.c[ci],k=c&&c.k;if(k&&DOC_DEP[k])k=DOC_DEP[k];return k&&DOC_EAST_SET[k]?'e':'w';}
 function doctrineName(d){return d==='e'?TX('Doğu doktrini','Eastern doctrine'):TX('Batı doktrini','Western doctrine');}
-/* per unit id: [Lv.1, Lv.2, Lv.3] for each doctrine (proper designations, same in all languages) */
 var UNIT_LV={
  infantry:{w:['M4A1 Rifle Squad','M27 IAR Squad','XM7 Rifle Squad'],e:['AK-74M Squad','AK-12 Squad','Ratnik-3 Squad']},
  mechanized:{w:['M2A2 Bradley','M2A3 Bradley','M2A4E1 Bradley'],e:['BMP-2','BMP-3','T-15 Armata']},
@@ -35,8 +28,6 @@ var UNIT_LV={
  destroyer:{w:['Arleigh Burke Fl.I','Arleigh Burke Fl.IIA','Arleigh Burke Fl.III'],e:['Sovremenny','Udaloy II','Lider']},
  submarine:{w:['Los Angeles','Virginia','Virginia Block V'],e:['Kilo (877)','Kilo (636.3)','Yasen-M']}
 };
-/* name of a unit type at a level for a country's doctrine; ci<0 or unknown unit = generic name */
 function unitName(uid,lv,ci){var u=unitOf(uid),e=UNIT_LV[uid];if(!u)return uid;if(!e||ci==null||ci<0)return u.n;
   return e[doctrineOf(ci)][Math.min(Math.max(Math.floor(+lv)||1,1),MAX_LVL)-1];}
-/* map label: doctrine colour edge (CSS data-doc) + level pips; model name is the unit's appearance */
 function unitLabel(m){return unitName(m.uid,m.lv,m.own).slice(0,16)+' '+'▪'.repeat(m.lv||1);}

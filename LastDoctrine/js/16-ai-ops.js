@@ -1,36 +1,23 @@
-/* ---------- AI step 2 of 2: Economy module (12 h) and Operations module (6 h) ----------
-   Tactics = automatic combat (04f-combat.js); units simply advance towards the objective they were given.
-   Principles
-   - Fair play: every AI country has its own treasury (AIE: money / materials / research points / manpower) that starts like the player's (ECO_START) and grows through the
-     SAME income() function (tax, production buildings, conquest penalty, manpower cap) and the same weekly trade formula. Buildings cost bCost(), units cost u.c + manpower,
-     slots / allowed() / one-of-each-type / queue limits / construction + production times / research tree and costs are the player's. Nothing is free.
-   - Orders go through the player's own movement code: groundMoveTo (route network + automatic transport ships), seaMoveTo, air missions (base + range), heli flight.
-     Border rule: before a move the AI checks the path with dipEnters / dipMayEnter and does not walk into a country it may not enter (that would be a border incident = war).
-   - Decisions ignore fog (aiSees, v1); combat itself still needs detection (canEngage).
-   - All numbers are PLACEHOLDERS for balancing: AIO (constants) and AIO.cls (unit-class preferences per personality).
-   Console: GP.ai.econ('Rusya') / .units('Rusya') / .ops('Rusya') / .econRun('Rusya') / .objectives('Rusya') */
 
 var AIO={
-  maxCons:6,consPer:3,           /* simultaneous constructions = 1 + provinces / consPer, at most maxCons */
-  queueMax:2,                    /* units waiting in one building (the game allows UNIT_QUEUE = 5) */
-  unitCapBase:10,unitCapPer:1.5,unitCapMax:60,worldCap:700,   /* troop entities per country = base + per province (at most unitCapMax) and for all AI countries together (every troop is a map marker; merged stacks count once) */
-  stackMax:6,                    /* a produced troop merges into an idle stack up to this many components */
-  incTtl:6,advStep:1,            /* income cache lifetime (h); production / income step (h) */
-  K:{finance:30,industry:35,research:18,barracks:14,armor_factory:10,airbase:7,port:5},   /* base value of a building */
-  econDim:.5,milDim:.7,          /* diminishing returns per building of the same type already owned */
-  minForce:150,                  /* smallest force (cost value) worth sending against a province */
-  defKm:60,defRatio:1.2,         /* enemy ground troops within defKm of an own province = invasion */
-  objN:8,maxOrders:20,blockH:48, /* objectives considered, orders per run, hours an unreachable objective is skipped */
-  garrUnit:120,hazKm:700,deployMax:4,surplus:.5,   /* peacetime garrison: value per weight point, hazard distance, moves per run */
-  stand:.7,                      /* artillery stops at 70 % of its attack range from the objective */
-  airMinDmg:40                   /* a bomber needs at least this much expected damage to take off */
+  maxCons:6,consPer:3,
+  queueMax:2,
+  unitCapBase:10,unitCapPer:1.5,unitCapMax:60,worldCap:700,
+  stackMax:6,
+  incTtl:6,advStep:1,
+  K:{finance:30,industry:35,research:18,barracks:14,armor_factory:10,airbase:7,port:5},
+  econDim:.5,milDim:.7,
+  minForce:150,
+  defKm:60,defRatio:1.2,
+  objN:8,maxOrders:20,blockH:48,
+  garrUnit:120,hazKm:700,deployMax:4,surplus:.5,
+  stand:.7,
+  airMinDmg:40
 };
-/* operations weights per personality: att = force ratio required before attacking a province, rsv = share of the army kept at home */
 AI_PERS.aggressive.att=.8;AI_PERS.aggressive.rsv=.1;
 AI_PERS.defensive.att=1.6;AI_PERS.defensive.rsv=.45;
 AI_PERS.merchant.att=1.5;AI_PERS.merchant.rsv=.35;
 AI_PERS.opportunistic.att=1.2;AI_PERS.opportunistic.rsv=.2;
-/* unit-class preference per personality (Economy: what to produce / research) */
 AIO.cls={
   aggressive:   {infantry:1,armor:1.3,longrange:.8,heli:.4,aircraft:.7,navy:.3},
   defensive:    {infantry:1.2,armor:.8,longrange:.8,heli:.3,aircraft:.4,navy:.3},
@@ -40,7 +27,6 @@ AIO.cls={
 
 var AIE={},AIOS={},AIX2={h:0,wk:0},aiBlk={};
 
-/* ================= Economy ================= */
 function aiEconInit(){
   AIE={};AIOS={};AIX2={h:tH,wk:Math.floor(tH/ECON.weekHours)};
   AIL.forEach(function(c){
@@ -63,7 +49,6 @@ function aiWeeklyTrade(){
     if(AIE[a])AIE[a].money+=aiTradeGain(a,b);if(AIE[b])AIE[b].money+=aiTradeGain(b,a);});
   Object.keys(TRADE).forEach(function(k){var c=+k;if(!TRADE[k]||!AIE[c]||!aiLive(c)||WAR[c])return;AIE[c].money+=aiTradeGain(c,me);});
 }
-/* where a produced troop appears: the player's rules (province centre / sea node), merged into an idle stack of the same type */
 function aiStack(m,ref){
   if(isAirborne(m)&&!isHeli(m))return m.id;
   var t=UNITS_ON.find(function(x){return x!==m&&!x.xship&&x.own===m.own&&x.uid===m.uid&&x.lv===m.lv&&!x.dest&&!x.mission&&(x.cp||1)<AIO.stackMax&&kmBetween(x,ref)<=TROOP_STACK_KM;});
@@ -81,7 +66,6 @@ function aiSpawn(r,c,uid,lv){
   return nm?aiStack(nm,a):id;
 }
 function aiTroopCount(c){var n=0;UNITS_ON.forEach(function(m){if(m.own===c&&!m.xship)n++;});return n;}
-/* advance construction, unit queues and research of every AI country by dh hours (the player's rules, see advanceProduction in 08-production.js) */
 function aiAdvance(dh){
   PROV.forEach(function(pv,r){
     var o=OWNER[r];if(o===me||!AIE[o])return;
@@ -108,17 +92,16 @@ function aiEconTick(){
   var wk=Math.floor(tH/ECON.weekHours);if(wk>AIX2.wk){AIX2.wk=wk;aiWeeklyTrade();}
 }
 
-/* ---- construction ---- */
 function aiBldValue(P,e,b,ex,counts,nMain){
   var r1=bRate(b,1),dm=ex?(r1?(bRate(b,ex.l+1)-bRate(b,ex.l))/r1:lvlMult(ex.l+1)-lvlMult(ex.l)):1,n=counts[b.id]||0,K=AIO.K[b.id]||5,v;
   if(b.out){
     v=K*dm/(1+AIO.econDim*n);
     v*=b.out==='rp'?P.res:P.econ;
-    if(b.out==='mat'){var ni=(counts.industry||0);if(!ni)v*=3;else if(e.mat<400)v*=2;}   /* materials are the bottleneck: units and buildings need them */
+    if(b.out==='mat'){var ni=(counts.industry||0);if(!ni)v*=3;else if(e.mat<400)v*=2;}
     if(b.out==='rp'&&!ex&&n>=1+Math.floor(nMain/4))return 0;
     return v;
   }
-  if(!ex&&n>=1+Math.floor(nMain/1.5))return 0;                        /* enough production buildings of this kind */
+  if(!ex&&n>=1+Math.floor(nMain/1.5))return 0;
   v=K*P.mil/(1+AIO.milDim*n);if(ex)v*=.6;if(!n)v*=b.id==='barracks'?4:1.5;
   return v;
 }
@@ -143,12 +126,11 @@ function aiBuild(ci,e,P,budget){
   return spent;
 }
 
-/* ---- unit production ---- */
 function aiPickUnit(ci,e,bid,o,budget){
   var cl=AIO.cls[AIP[ci]]||AIO.cls.defensive,list=[],tot=0;
   UNITS.forEach(function(u){
     if(u.b!==bid||u.free||!aiHas(e,u.id,1))return;
-    var lv=Math.min(Math.max(o.l,1),aiRsLv(e,u.id)),uc=unitCost(u,lv);
+    var lv=Math.min(MAX_LVL,Math.max(aiRsLv(e,u.id),1)),uc=unitCost(u,lv);
     if(uc[0]>budget||e.mat<uc[1]||e.man<u.man)return;
     var s=unitStats(u.id,lv),atk=0,df=0,i;
     for(i=0;i<7;i++){atk+=s.at[i];df+=s.df[i];}if(!(atk>0))return;
@@ -172,7 +154,6 @@ function aiProduce(ci,e,P,budget){
   return spent;
 }
 
-/* ---- research ---- */
 function aiResearch(ci,e,P){
   var slots=slotLimit('research',mainCount(ci));if(e.ract.length>=slots)return;
   var cl=AIO.cls[AIP[ci]]||AIO.cls.defensive,best=null,bv=0;
@@ -198,14 +179,12 @@ function aiEconomy(ci){
   var e=AIE[ci];if(!e||!aiLive(ci)||ci===me||phase!=='play')return;
   var P=aiPers(ci),war=aiThreatened(ci);
   aiResearch(ci,e,P);
-  var ms=Math.max(.1,Math.min(.85,.3*P.mil/P.econ+(war?.25:0)));    /* share of the treasury that goes to the army */
+  var ms=Math.max(.1,Math.min(.85,.3*P.mil/P.econ+(war?.25:0)));
   var sb=aiBuild(ci,e,P,e.money*(1-ms));
   aiProduce(ci,e,P,e.money*Math.min(1,ms+(sb>0?0:.5)));
 }
 aiRegister('economy',12,aiEconomy,true);
 
-/* ================= Operations ================= */
-/* countries at war with ci (the player's side counts as one: allies of the player are hostile to its enemies and vice versa) */
 function aiHostiles(ci){
   var out=aiWarsOf(ci).slice();
   if(isAlly(ci)&&ci!==me)Object.keys(WAR).forEach(function(k){if(WAR[k]&&aiLive(+k)&&out.indexOf(+k)<0)out.push(+k);});
@@ -219,7 +198,6 @@ function aiPathOk(m,wps){
   for(var i=0;i<ev.length;i++)if(!dipMayEnter(m.own,ev[i].c))return false;
   return true;
 }
-/* walk back `km` from the end of a waypoint list: a route point where artillery stops (null = already within range, stay) */
 function aiStandoff(m,wp,km){
   var pts=[{lon:m.lon,lat:m.lat}].concat(wp),seg=[],L=0,i;
   for(i=1;i<pts.length;i++){var d=kmBetween(pts[i-1],pts[i]);seg.push(d);L+=d;}
@@ -227,7 +205,6 @@ function aiStandoff(m,wp,km){
   var acc=0;for(i=0;i<seg.length;i++){if(acc+seg[i]>=tg){var f=seg[i]>0?(tg-acc)/seg[i]:0,p=llLerp(pts[i],pts[i+1],f);return routeSnap(p.lon,p.lat,15);}acc+=seg[i];}
   return null;
 }
-/* order a ground troop to province r. stand>0: artillery stand-off distance. Returns true when the troop got (or already has) a legal order */
 function aiGoGround(m,r,stand){
   var a=regAnchor(r),sn=routeSnap(a.lon,a.lat,60),from=routeSnap(m.lon,m.lat,40);
   if(!sn||!from)return false;
@@ -238,7 +215,7 @@ function aiGoGround(m,r,stand){
     if(stand>0){var sp=aiStandoff(m,wp,stand);if(!sp)return true;sn=sp;}
     err=groundMoveTo(m,sn,true);
   }else{
-    if(stand>0)return false;                              /* artillery never crosses a sea alone */
+    if(stand>0)return false;
     var pl=xpCachedPlan(m,from,sn);if(!pl||pl.err||!aiPathOk(m,pl.toPort))return false;
     err=groundMoveTo(m,sn);
   }
@@ -248,7 +225,6 @@ function aiNearOwn(ci,p){
   var best=-1,bd=1e18;OWNED[ci].forEach(function(r){var d=kmBetween(p,regAnchor(r));if(d<bd){bd=d;best=r;}});
   return{r:best,d:bd};
 }
-/* enemy provinces worth attacking, best first: [{r,o,d,s}] */
 function aiObjectives(ci){
   var H=aiHostiles(ci);if(!H.length)return[];
   var anc=aiAnchors(ci),P=aiPers(ci),out=[];
@@ -259,7 +235,6 @@ function aiObjectives(ci){
 }
 function aiTask(m,kind,r){m.aiT={k:kind,r:r,t:tH};}
 
-/* 1. defend: enemy ground troops inside (or capturing) an own province */
 function aiDefend(ci,S,idle,ord){
   if(!idle.length)return idle;
   var H=UNITS_ON.filter(function(x){return !x.xship&&isGroundUnit(x.uid)&&hostile(ci,x.own);});
@@ -281,7 +256,6 @@ function aiDefend(ci,S,idle,ord){
   });
   return idle;
 }
-/* 2. attack: send enough force against the best reachable enemy provinces */
 function aiAttack(ci,S,P,ground,idle,obj,ord){
   if(!obj.length||!idle.length)return idle;
   var total=0,busy=0;ground.forEach(function(m){var v=aiVal(m);total+=v;if(m.aiT&&m.aiT.k==='atk'&&(m.dest||m.xp))busy+=v;});
@@ -293,18 +267,17 @@ function aiAttack(ci,S,P,ground,idle,obj,ord){
     var assault=idle.filter(function(m){return unitOf(m.uid).k!=='longrange';}).sort(function(p,q){return kmBetween(p,a)-kmBetween(q,a);});
     var pick=[],sum=have;
     for(var i=0;i<assault.length&&sum<need;i++){pick.push(assault[i]);sum+=aiVal(assault[i]);}
-    if(sum<need||sum-have>cap+1e-6)continue;                 /* not enough force (or it would empty the home guard): wait and keep building */
+    if(sum<need||sum-have>cap+1e-6)continue;
     var ok=0;
     pick.forEach(function(m){if(ord.n>=AIO.maxOrders)return;if(aiGoGround(m,o.r,0)){aiTask(m,'atk',o.r);ord.n++;ok++;idle.splice(idle.indexOf(m),1);cap-=aiVal(m);}});
     if(!ok){S.blk[o.r]=tH+AIO.blockH;continue;}
-    idle.filter(function(m){return unitOf(m.uid).k==='longrange';}).forEach(function(m){      /* artillery / air defence / missiles follow and stop short */
+    idle.filter(function(m){return unitOf(m.uid).k==='longrange';}).forEach(function(m){
       if(ord.n>=AIO.maxOrders||kmBetween(m,a)>2500)return;
       var st=sOf(m).ar*AIO.stand;
       if(aiGoGround(m,o.r,st)){aiTask(m,'sup',o.r);ord.n++;idle.splice(idle.indexOf(m),1);}});
   }
   return idle;
 }
-/* 3. deploy: spread idle troops over the own provinces that are weakest compared with their importance and nearby danger */
 function aiDeploy(ci,idle,ord){
   if(!idle.length)return;
   var own=OWNED[ci],haz=[],Hs=aiHostiles(ci);
@@ -321,11 +294,10 @@ function aiDeploy(ci,idle,ord){
     if(moved>=AIO.deployMax||ord.n>=AIO.maxOrders)return;
     var np=aiNearOwn(ci,m);if(np.r<0||np.d>40)return;
     var cur=byR[np.r],v=aiVal(m);
-    if(cur&&cur.def-cur.G<v*AIO.surplus&&cur.def<cur.G*1.5)return;                       /* the troop is needed where it stands */
+    if(cur&&cur.def-cur.G<v*AIO.surplus&&cur.def<cur.G*1.5)return;
     var tgt=need.find(function(x){return x.r!==np.r&&x.def<x.G;});if(!tgt)return;
     if(aiGoGround(m,tgt.r,0)){aiTask(m,'dep',tgt.r);tgt.def+=v;if(cur)cur.def-=v;moved++;ord.n++;}});
 }
-/* air: bombers / ground-support planes strike the densest enemy ground stack in range, fighters and armed UAVs hit detected enemy troops */
 function aiAirGo(m,p){
   m.mission=true;m.rtb=false;m.hold=null;m.eng=false;m.task='attack';m.tgt={lon:p.lon,lat:p.lat};m.path=null;m.dest={lon:p.lon,lat:p.lat};m.res='';fogDirty=true;
 }
@@ -349,7 +321,6 @@ function aiAirOps(ci,air,ord){
     if(tgt&&aiPathOk(m,[tgt])){aiAirGo(m,tgt);ord.n++;}
   });
 }
-/* helicopters: attack helicopters join the offensive (unlimited range, free flight) */
 function aiHeliOps(ci,heli,obj,ord){
   if(!heli.length||!obj.length)return;
   var o=obj.find(function(x){return (aiBlk[ci+'|'+x.r]||0)<=tH;});if(!o)return;
@@ -359,7 +330,6 @@ function aiHeliOps(ci,heli,obj,ord){
     if(!aiPathOk(m,[a])){aiBlk[ci+'|'+o.r]=tH+AIO.blockH;return;}
     airMoveTo(m,a.lon,a.lat);ord.n++;});
 }
-/* navy: at war the idle fleet sails to the sea node of the best enemy coastal province, otherwise it waits at the biggest own port */
 function aiNavyOps(ci,navy,obj,ord){
   var idle=navy.filter(function(m){return !m.dest&&!m._fight;});if(!idle.length)return;
   seaBuild();
@@ -393,17 +363,13 @@ function aiOps(ci){
 }
 aiRegister('ops',6,aiOps,true);
 
-/* ================= glue: the player-centred rules that the AI's troops pass through ================= */
 (function(){
-  /* combat runs when ANY war exists, also between two AI countries */
   var hw=cbHasWar;cbHasWar=function(){return hw()||Object.keys(AIW).length>0;};
-  /* automatic transport ships: the port list and the boarding rule follow the troop's owner, not the player */
   var XPC=-1,pp=xpPortProvinces,pl=xpPlan;
   xpPortProvinces=function(){
     if(XPC<0||XPC===me)return pp();
     seaBuild();var out=[];(OWNED[XPC]||[]).forEach(function(r){if(COASTAL[r]&&SEA.port[r]!==undefined&&bldOf(r,'port'))out.push(r);});return out;};
   xpPlan=function(m,from,T){XPC=m.own;try{return pl(m,from,T);}finally{XPC=-1;}};
-  /* a conquered / lost province changes both income streams */
   var tp=transferProvince;transferProvince=function(r,to){var from=OWNER[r],ok=tp(r,to);if(ok){if(AIE[from])AIE[from].inc=null;if(AIE[to])AIE[to].inc=null;}return ok;};
   var tt=tickTime;tickTime=function(){tt();aiEconTick();};
   var ts=timeStart;timeStart=function(){ts();aiEconInit();};
@@ -417,7 +383,6 @@ aiRegister('ops',6,aiOps,true);
   };
 })();
 
-/* ================= console ================= */
 (function(){
   var g=window.GP.ai;
   g.econ=function(cn){var c=cIdx(cn);if(c<0||!AIE[c])return 'no such AI country';var e=AIE[c],inc=aiInc(c,e);

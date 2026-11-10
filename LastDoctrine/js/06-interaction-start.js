@@ -1,8 +1,6 @@
-/* ---------- interaction ---------- */
 var pts=new Map(),lx=0,ly=0,vx=0,vy=0,pinch=0,dragging=false,touched=false,down=null;
 function touch(){if(!touched){touched=true;hintEl.classList.add('off');}}
 function zoom(f){camera.position.z=Math.min(ZMAX,Math.max(ZMIN,camera.position.z*f));}
-/* zoom toward the point under the cursor: after the zoom the same surface point is rotated back under the cursor */
 function llUnder(cx,cy){
   if(!earthMesh)return null;
   var r=canvas.getBoundingClientRect();ndc.set((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height)*2+1);
@@ -12,7 +10,7 @@ function llUnder(cx,cy){
 }
 function sceneUpd(){pivot.updateMatrixWorld(true);camera.updateMatrixWorld(true);}
 function zoomAt(f,cx,cy){
-  if(!(f<1)){zoom(f);return;}   /* only zooming IN follows the cursor; zooming out is the plain zoom */
+  if(!(f<1)){zoom(f);return;}
   sceneUpd();var p1=llUnder(cx,cy);zoom(f);if(!p1)return;
   for(var i=0;i<4;i++){
     sceneUpd();var p2=llUnder(cx,cy);if(!p2)return;
@@ -56,7 +54,7 @@ function chooseRegion(i){
     var ch=[];
     WORLD.b.forEach(function(q,k){var p=WORLD.bp[k];if(p[0]===i||p[1]===i)ch.push(q);});
     WORLD.k.forEach(function(q,k){var p=WORLD.kp[k];if(p[0]===i||p[1]===i)ch.push(q);});
-    var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(chainPositions(ch,1.0055),3));
+    var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(chainPositions(ch,1.0007),3));
     selLine=thickLines(geo,[.55,.88,1],.95,.6,2);spin.add(selLine);
     card.hidden=true;
     if(i!==lastProv){lastProv=i;provOpen=OWNER[i]!==me;}
@@ -65,15 +63,10 @@ function chooseRegion(i){
   redrawHi();
 }
 function hover(i){if(i===hoverIdx)return;hoverIdx=i;canvas.classList.toggle('pick',i>=0);redrawHi();}
-/* ---------- game start: the player picks a country ---------- */
 var phase='select',me=-1,pend=-1,meLine=null,fly=null,ANCH=[];
 var REG_OF=COUNTRIES.map(function(){return[];});WORLD.r.forEach(function(rg,i){REG_OF[rg.c].push(i);});
-/* province system: main / side provinces. All provinces start without buildings. */
-/* CAPTURE TIME (balancing): two constants, game hours. CAP_MAIN = home/main province, CAP_SIDE = side province. At x1 speed 1 game hour = 2 real seconds (48 s / 24 s). Independent of troop count.
-   Main 24, side 12. Only main provinces get a name label on the map; a side province's name shows in the card when clicked. */
 var VP_MAIN=5,VP_SIDE=1,SLOT_MAIN=5,SLOT_SIDE=2,CAP_MAIN=24,CAP_SIDE=12,SIZE_NAME=['Küçük','Orta','Büyük'],SIZE_EN=['Small','Medium','Large'];
 var PROV=WORLD.r.map(function(rg){var m=!!rg.m;return{main:m,vp:m?VP_MAIN:VP_SIDE,slots:m?SLOT_MAIN:SLOT_SIDE,cap:m?CAP_MAIN:CAP_SIDE,buildings:[],cons:[],pen:null,capT:null};});
-/* ownership: every province belongs to one country; VP of a country = sum of the VP of the provinces it owns */
 var OWNER=WORLD.r.map(function(rg){return rg.c;}),OWNED=REG_OF.map(function(a){return a.slice();}),DEAD=[],DAYX=null,DAYW=0,COLS=null,DAYTEX=null,overEl=document.getElementById('over');
 function countryVp(ci){var t=0;OWNED[ci].forEach(function(r){t+=PROV[r].vp;});return t;}
 function recolor(r){
@@ -85,11 +78,10 @@ function recolor(r){
     DAYX.fill('evenodd');DAYX.stroke();});
   DAYTEX.needsUpdate=true;
 }
-/* outline of everything a country owns (borders between its own provinces are left out) */
 function ownLines(ci){
   var ch=[];function own(i){return i>=0&&OWNER[i]===ci;}
   [[WORLD.b,WORLD.bp],[WORLD.k,WORLD.kp]].forEach(function(d){d[0].forEach(function(q,k){var p=d[1][k];if(own(p[0])!==own(p[1]))ch.push(q);});});
-  var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(chainPositions(ch,1.0048),3));
+  var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(chainPositions(ch,1.0006),3));
   return thickLines(geo,[1,.82,.35],.95,.7,2);
 }
 function gameOver(){tOn=false;overEl.hidden=false;}
@@ -100,16 +92,10 @@ function refreshOwn(){
   if(!OWNED[me].length)gameOver();else{meLine=ownLines(me);spin.add(meLine);}
   if(selIdx>=0)chooseRegion(selIdx);else redrawHi();
 }
-/* province r changes hands: its VP goes with it, it joins the new owner, a country with no provinces left is gone */
 function transferProvince(r,to){
   if(phase!=='play'||r<0||DEAD[to])return false;
   var from=OWNER[r];if(from===to)return false;
-  /* completed buildings stay exactly as they are (same type, same level, no damage) and pass to the new owner, who runs them under their own
-     economy, research and doctrine. Only unfinished work is lost: construction/upgrades in progress and unit queues (no refund).
-     The province gets a temporary efficiency penalty (ECON.conquestPenalty: 50%, -10 points per whole game day; applies to tax, building output, manpower and unit production).
-     Buildings are limited only by the province's slots (main 5 / side 2), never per country; a conquered main province also counts
-     as a main province of the new owner (mainCount -> trade-deal and research-slot thresholds, see updateLimits). */
-  PROV[r].cons=[];PROV[r].buildings.forEach(function(o){o.q=[];o.p=0;});PROV[r].pen={el:0}; /* fresh 50% penalty; a previous penalty is replaced */
+  PROV[r].cons=[];PROV[r].buildings.forEach(function(o){o.q=[];o.p=0;});PROV[r].pen={el:0};
   OWNER[r]=to;OWNED[from]=OWNED[from].filter(function(x){return x!==r;});OWNED[to].push(r);
   PROV[r].capT=null;
   if(!OWNED[from].length){DEAD[from]=1;delete WAR[from];delete ALLY[from];
@@ -122,10 +108,7 @@ function resetWorld(){
   PROV.forEach(function(p){p.buildings=[];p.cons=[];p.pen=null;p.capT=null;});ECO.money=0;ECO.mat=0;ECO.rp=0;ECO.man=0;resShown='';bldSig=null;TRADE={};WAR={};REL={};PERM={};trdSig=null;unitsClear();ALLY={};
 }
 document.getElementById('overBtn').addEventListener('click',function(){document.getElementById('meChange').click();});
-/* test hook until conquest exists in the UI: GP.transfer('Liège','Türkiye') */
 window.GP={relation:function(cn,v){var c=COUNTRIES.findIndex(function(x){return x.n===cn;});if(c<0||c===me)return false;relSetTotal(c,+v||0);tradeChanged();return true;},war:function(cn,on){var c=COUNTRIES.findIndex(function(x){return x.n===cn;});return setWar(c,on!==false);},peace:function(cn){return this.war(cn,false);},trade:function(cn){var c=COUNTRIES.findIndex(function(x){return x.n===cn;});return signTrade(c);},transfer:function(rn,cn){var r=WORLD.r.findIndex(function(g){return g.n===rn;}),c=COUNTRIES.findIndex(function(x){return x.n===cn;});return r>=0&&c>=0?transferProvince(r,c):false;}};
-/* test hooks (troops): GP.spawn('tank','Rusya',37.6,55.7,{lv:2}) -> id; GP.damage(id,500); GP.removeUnit(id); GP.units()
-   others: GP.ally('Almanya') / GP.ally('Almanya',false); GP.spawn('tank','Rusya',37.6,55.7) -> id; GP.moveUnit(id,lon,lat); GP.removeUnit(id); GP.units() */
 Object.assign(window.GP,{
   ally:function(cn,on){var c=cIdx(cn);if(phase!=='play'||c<0||c===me||DEAD[c])return false;if(on===false){delete ALLY[c];}else{if(WAR[c])return false;ALLY[c]=1;}fogDirty=true;return true;},
   spawn:function(uid,cn,lon,lat,opt){var c=cn==null?me:cIdx(cn);if(phase!=='play'||!unitOf(uid)||c<0||DEAD[c])return -1;return makeTroop(uid,c,lon,lat,opt);},
@@ -160,7 +143,7 @@ function pickCountry(ri){
   if(selLine){spin.remove(selLine);selLine.userData.geo.dispose();selLine=null;}
   if(ci<0){card.hidden=true;redrawHi();return;}
   var c=COUNTRIES[ci],ok=playable(ci);
-  selLine=ctyLines(ci,1.0055,[.55,.88,1],.6);spin.add(selLine);
+  selLine=ctyLines(ci,1.0007,[.55,.88,1],.6);spin.add(selLine);
   card.classList.add('sel');cName.textContent=c.n;cCont.textContent=contName(c.c);cPop.textContent=fmtPop(c.p);cGdp.textContent=fmtGdp(c.g);
   var nm=0;REG_OF[ci].forEach(function(r){if(PROV[r].main)nm++;});cSize.textContent=(LANG==='tr'?SIZE_NAME:SIZE_EN)[WORLD.c[ci].z||0];cMainN.textContent=nm+' / '+(REG_OF[ci].length-nm);
   document.getElementById('cDocT').textContent=TX('Doktrin','Doctrine');document.getElementById('cDoc').textContent=doctrineName(doctrineOf(ci));

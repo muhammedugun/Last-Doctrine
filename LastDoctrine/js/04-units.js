@@ -1,18 +1,6 @@
-/* ---------- TROOP SYSTEM ----------
-   Terminology: a UNIT is a unit type (the UNITS catalogue, e.g. Main battle tank). A TROOP is the single entity on the map that the player selects and commands (an element of UNITS_ON).
-   - Every command (move, mission) is given to one troop. A troop consists of ONE unit type at ONE level (m.uid, m.lv).
-   - A troop's stats (speed, health, range, attack, defence) are the values of that unit type at that level (unitStats / sOf).
-   - HEALTH is a single value per troop: m.hp is current, m.max is maximum (= component count x the type's health at that level).
-   - COMPONENTS: m.cp (default 1) = how many single units the troop consists of. Same-type/same-level own troops merge automatically when one ARRIVES at a spot
-     where another is standing still (end of a move, or newly produced); hp, max and cp add up. A stationary troop can be split (13-screens.js). Damage removes components:
-     cp = ceil(hp / health of one unit). Attack/area damage scale with cp (compAtk). Neutral: merged = same total damage dealt and taken as the separate units.
-   - PRODUCTION: one production order creates one troop. When the order completes, the troop appears directly on the map at the centre of the province that produced it.
-     The level is the producing building's level at the moment the order was placed. */
 var mvId=0,troopMsg='',troopSig='',lastFog=0,troopEl=document.getElementById('troop'),TROOP_STACK_KM=40;
 function troopOf(id){return UNITS_ON.find(function(x){return x.id===id;})||null;}
-/* level multipliers (Lv.1 / Lv.2 / Lv.3) - PLACEHOLDER. To tune a specific level of a type by hand, add
-   lvs:[{...},{...},{...}] to the UNITS element (e.g. lvs:[{},{hp:350,sp:27},{hp:400}]); the given fields replace the multiplier. */
-var LV_STAT={sp:[1,1,1],hp:[1,1.25,1.5],ar:[1,1,1],at:[1,1.25,1.5],df:[1,1.25,1.5]},STATS_C={};   /* Appendix A.4: only health, attack and defence grow with level; speed, range and sight do not */
+var LV_STAT={sp:[1,1,1],hp:[1,1.25,1.5],ar:[1,1,1],at:[1,1.25,1.5],df:[1,1.25,1.5]},STATS_C={};
 function unitStats(uid,lv){
   var u=unitOf(uid);if(!u)return null;
   lv=Math.min(Math.max(Math.floor(+lv)||1,1),MAX_LVL);
@@ -39,14 +27,12 @@ function makeTroop(uid,c,lon,lat,opt){
   if(unitOf(uid).k==='aircraft'){m.base={lon:+lon,lat:+lat};m.baseR=findRegion(+lon,+lat);}
   mk=m;UNITS_ON.push(m);bLabel(m);fogDirty=true;return m.id;
 }
-/* ---- automatic merging (only on arrival, only own stationary troops of the same type and level, any domain) ----
-   same spot: ground = same route point (MERGE_KM), air/sea = same point (MERGE_KM); produced troop = anywhere in the producing province's stack (TROOP_STACK_KM). */
 var MERGE_KM=1;
 function compAtk(m){return sOf(m).at.map(function(v){return v*(m.cp||1);});}
 function mergeInto(t,m){t.cp=(t.cp||1)+(m.cp||1);t.hp+=m.hp;t.max+=m.max;if(selU===m.id)selU=t.id;var _gi=selG.indexOf(m.id);if(_gi>=0){if(selG.indexOf(t.id)>=0)selG.splice(_gi,1);else selG[_gi]=t.id;}removeTroop(m.id);bLabel(t);fogDirty=true;return t;}
 function mergeCandidate(m,ref,km){
   if(m.own!==me||phase!=='play'||m.xship||isAirborne(m)&&!isHeli(m))return null;
-  if(isJet(m)&&(m.refit>0||m.strand))return null;   /* a refitting / stranded aircraft keeps its own status */
+  if(isJet(m)&&(m.refit>0||m.strand))return null;
   return UNITS_ON.find(function(x){return x!==m&&!x.xship&&x.own===m.own&&x.uid===m.uid&&x.lv===m.lv&&!x.dest&&!(isJet(x)&&(x.refit>0||x.strand))&&!!x.mission===!!m.mission&&kmBetween(x,ref)<=km;})||null;
 }
 function mergeArrive(m){var t=mergeCandidate(m,m,MERGE_KM);if(t){mergeInto(t,m);troopSig='';}}
@@ -59,7 +45,6 @@ function removeTroop(id){
   else if(gi>=0){if(selG.length<2)selG=[];grpClass();troopSig='';}
   fogDirty=true;return true;
 }
-/* damage is subtracted from the troop's single health value; when health reaches 0 the troop is destroyed */
 function damageTroop(id,amount){
   var m=troopOf(id);if(!m||!(+amount>0))return false;
   m.hp-=+amount;if(m.hp<=0.0001){if(m.xship&&typeof xpSunk==='function')xpSunk(m);removeTroop(id);return true;}
@@ -67,7 +52,6 @@ function damageTroop(id,amount){
   if(n<(m.cp||1)){m.cp=n;m.max=n*h1;}
   bLabel(m);return true;
 }
-/* production order completed: a single troop at the province centre (with a small offset so troops standing at the same point do not cover each other) */
 function spawnAtRegion(r,uid,lv){
   var a=regAnchor(r),k=0;if(isNavyUnit(uid)){var sp=seaPortPoint(r);if(sp){var sid=makeTroop(uid,me,sp.lon,sp.lat,{lv:lv}),sm=troopOf(sid);if(sm){var st=mergeCandidate(sm,sp,TROOP_STACK_KM);if(st){mergeInto(st,sm);return st.id;}}return sid;}}
   UNITS_ON.forEach(function(x){if(x.own===me&&kmBetween(x,a)<=TROOP_STACK_KM)k++;});
@@ -78,15 +62,12 @@ function spawnAtRegion(r,uid,lv){
   if(nm){var t=mergeCandidate(nm,a,TROOP_STACK_KM);if(t){mergeInto(t,nm);return t.id;}}
   return id;
 }
-/* movement: a troop follows its path (m.path, waypoints) to the target; speed = unit speed (km/hour).
-   Air/naval: one straight leg. Ground: the shortest path along the route network (04b-routes.js), the target may be any point on a route line. */
 function bDomainOk(m,lon,lat){
   var k=unitOf(m.uid).k,r=findRegion(lon,lat);
   if(k==='navy')return r<0?'':TX('Donanma birlikleri yalnızca denizde hareket eder.','Naval units can only move at sea.');
   if(k==='heli'||k==='aircraft')return '';
   return r>=0?'':TX('Kara birlikleri denize gidemez.','Land units cannot go to sea.');
 }
-/* one movement step (called by advanceTroops in 04f-combat.js, which splits the frame into small sub-steps); troops that are fighting / blocked stand still (cbStops) */
 function moveTroops(dh){
   var moved=false,arr=[];
   UNITS_ON.forEach(function(m){
@@ -102,8 +83,8 @@ function moveTroops(dh){
     if(!m.path.length){m.dest=null;m.path=null;arr.push(m);}
     moved=true;});
   arr.forEach(function(m){if(UNITS_ON.indexOf(m)<0)return;
-    if(m.xship){m.xarrived=!m.xman;return;}                 /* transport ship reached its landing: xpTick unloads it (04e-transport.js) */
-    if(m.xp&&xpBoard(m))return;                           /* ground troop reached the port capital: boards its transport ship */
+    if(m.xship){m.xarrived=!m.xman;return;}
+    if(m.xp&&xpBoard(m))return;
     airArrive(m);mergeArrive(m);});
   airTick(dh);xpTick(dh);
   if(moved){var now=performance.now();if(now-lastFog>200){lastFog=now;fogDirty=true;}}
@@ -115,7 +96,6 @@ function pickLL(cx,cy){
   tmp.copy(hit.point);spin.worldToLocal(tmp);tmp.normalize();
   return{lon:Math.atan2(-tmp.z,tmp.x)*57.29578,lat:Math.asin(tmp.y)*57.29578};
 }
-/* orders for the whole selection: move order of ONE troop towards a map click; returns '' or an error text */
 function orderMove(m,cx,cy){
   if(m.xship)return xpShipClick(m,cx,cy)||'';
   if(isGroundUnit(m.uid))return groundMoveClick(m,cx,cy)||'';
@@ -124,18 +104,18 @@ function orderMove(m,cx,cy){
   var err=bDomainOk(m,p.lon,p.lat);if(err)return err;
   return isJet(m)||isHeli(m)?airMoveTo(m,p.lon,p.lat):(m.path=null,m.dest={lon:p.lon,lat:p.lat},'');
 }
-function grpMembers(){   /* own, orderable troops of the current selection (the group, or just the selected troop) */
+function grpMembers(){
   var p=selU?troopOf(selU):null,L=selG.map(troopOf).filter(function(x){return x&&x.own===me&&!x.xship;});
   if(L.length>=2)return L;
   return p&&p.own===me?[p]:[];
 }
-function grpSet(ids){   /* ids: own troops, >=1 */
+function grpSet(ids){
   selectUnit(0);ids=ids.filter(function(i){return !!troopOf(i);});
   if(!ids.length)return;
   selU=ids[ids.length-1];selG=ids.length>1?ids.slice():[];grpClass();
   troopMsg=ids.length>1?ids.length+TX(' birlik seçildi.',' troops selected.'):'';troopPanel(true);
 }
-function grpToggle(id){   /* Ctrl + click: add / remove one own troop to / from the group */
+function grpToggle(id){
   var m=troopOf(id);if(!m||m.own!==me||phase!=='play'||m.xship||!m.shown)return;
   var cur=grpMembers().map(function(x){return x.id;}),i=cur.indexOf(id);
   if(i>=0)cur.splice(i,1);else cur.push(id);
@@ -151,7 +131,6 @@ function troopMoveClick(cx,cy){
   if(!ok){troopMsg=errs[0];troopPanel(true);return;}
   mvId=0;troopMsg=errs.length?errs.length+TX(' birlik bu hedefe gidemedi.',' troop(s) could not go to this target.'):'';canvas.classList.remove('mv');fogDirty=true;troopPanel(true);
 }
-/* ---- selected troop panel ---- */
 function bk(t,x,c){var e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e;}
 function bBtn(t,fn,dis){var b=bk('button',t);b.type='button';if(dis)b.disabled=true;b.addEventListener('click',function(){fn();});return b;}
 function troopPanel(force){
@@ -183,7 +162,7 @@ function troopPanel(force){
       troopEl.appendChild(bk('small',TX('Çıkarma: ','Landing: ')+(m.xman?TX('denizde bekliyor','holding at sea'):xpName(m.xland))+(m.xarrived&&m.xhold>0?TX(' · kıyıya yanaşıyor: ',' · approaching the coast: ')+hrs(m.xhold):'')+(m.xcombat?TX(' · ÇATIŞMADA: karaya çıkamaz',' · IN COMBAT: cannot unload'):'')));}
     if(m.xp&&(own||ally))troopEl.appendChild(bk('small',TX('Deniz yolculuğu: ','Sea transit: ')+xpName(m.xp.port)+' → '+xpName(m.xp.landing)));
     if(troopMsg)troopEl.appendChild(bk('small',troopMsg));
-    if(own){ /* transport ships: sail to a sea point, or land the cargo at a coastal province */
+    if(own){
       var ac=bk('div',null,'acts');
       ac.appendChild(bBtn(mvId===m.id?TX('İptal','Cancel'):TX('Hareket','Move'),function(){mvId=mvId===m.id?0:m.id;troopMsg=mvId?(isGroundUnit(m.uid)?TX('Hedef için bir rota çizgisine tıkla (şehir olması gerekmez). Denizi geçmek için denize ya da karşı kıyıya tıkla: nakliye gemisi otomatik gelir.','Click a route line to choose a target (it need not be a city). To cross the sea, click the sea or the far coast: a transport ship is arranged automatically.')+xpPortHint():m.xship?TX('Gemiyi denizde bir noktaya göndermek için bir deniz rota çizgisine, yükü karaya çıkarmak için bir kıyı eyaletine tıkla.','Click a sea route line to sail there and hold, or a coastal province to land the cargo.'):isNavyUnit(m.uid)?TX('Hedef için bir deniz rota çizgisine tıkla.','Click a sea route line to choose a target.'):TX('Hedefi seçmek için haritaya tıkla.','Click the map to choose a target.')):'';canvas.classList.toggle('mv',!!mvId);troopPanel(true);}));
       if(m.dest)ac.appendChild(bBtn(TX('Durdur','Stop'),function(){if(isJet(m)&&m.mission)airAbort(m);else{m.dest=null;m.path=null;}troopPanel(true);}));
@@ -198,11 +177,6 @@ function troopPanel(force){
 }
 
 
-/* ---------- detection and engagement conditions ----------
-   Direct fire (fm 'd'): the target must be in range AND detected by the attacker's side (itself + allies); an attacker that cannot detect does not take part in the engagement.
-   Area damage (fm 'a': howitzer, rocket launcher, missile launcher, bombing): no detection requirement, range only.
-   A UAV in the air is detected only by aircraft and UAVs in the air (on a mission) (7.6).
-   This rule applies to the AI as well; the AI's DECISION modules, however, ignore fog (aiSees). */
 function kmBetween(a,b){var DR=.017453293,la1=a.lat*DR,la2=b.lat*DR,s1=Math.sin((la2-la1)/2),s2=Math.sin((b.lon-a.lon)*DR/2),h=s1*s1+Math.cos(la1)*Math.cos(la2)*s2*s2;return 12742*Math.asin(Math.min(1,Math.sqrt(h)));}
 function sideOf(ci){return isAlly(ci)?friendly():[ci];}
 function isUavId(id){return id==='uav'||id==='uav_unarmed';}
@@ -215,18 +189,14 @@ function detectedBy(ci,t){
   var r=findRegion(t.lon,t.lat);if(r>=0&&side.indexOf(OWNER[r])>=0)return true;
   return UNITS_ON.some(function(s){return side.indexOf(s.own)>=0&&givesSight(s)&&kmBetween(s,t)<=sOf(s).vr;});
 }
-/* engagement rules for aircraft targets:
-   - an airborne UAV can be seen / hit ONLY by aircraft and UAVs that are themselves in the air (ground units, air defense, helicopters, ships never; area weapons never);
-     whether it actually takes damage still follows the damage table (at = 0 -> no attack, e.g. UAV vs UAV).
-   - a grounded airplane/UAV (at its base) is defenseless and can be hit by anything: a ground troop standing in the same province can hit it, besides range / area damage.
-   - a grounded airplane/UAV cannot fight. */
 function canEngage(a,t){var u=sOf(a);if(sideOf(a.own).indexOf(t.own)>=0)return false;
   if(!canFight(a))return false;
+  if(isHeli(a)&&isAirborne(t))return false;
   if(!(u.at[targetClassIdx(t)]>0))return false;
   if(isAirIha(t)&&!(isJet(a)&&a.mission))return false;
   var d=kmBetween(a,t);
   if(isJet(t)&&!t.mission&&!isAirborne(a)){var r=findRegion(t.lon,t.lat);if(r>=0&&findRegion(a.lon,a.lat)===r)return true;}
-  return canAttack(u,d,true)&&(u.fm==='a'||!!detectedBy(a.own,t));}   /* range test first: detectedBy scans every unit, so it only runs for targets already in range */
+  return canAttack(u,d,true)&&(u.fm==='a'||!!detectedBy(a.own,t));}
 function fighters(list,t){return list.filter(function(a){return canEngage(a,t);});}
-function aiSees(){return true;} /* the AI decision modules ignore fog; canEngage is still required to attack */
+function aiSees(){return true;}
 window.FOG={sight:function(id,lon,lat,km){SIGHT[id]={lon:+lon,lat:+lat,km:+km};fogDirty=true;},unsight:function(id){delete SIGHT[id];fogDirty=true;},radius:function(km){FOG_KM=+km;fogDirty=true;}};
