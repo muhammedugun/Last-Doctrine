@@ -8,7 +8,10 @@ BÜYÜK İŞLER
 
 
 KÜÇÜK İŞLER
--Oyunun kodlarında şuanda yorum satırları yok. Oyunun kodlarına gerekli yerlere yorum satırları ekle ama yorum satırı miktarını minimumda tut çünkü bu proje üzerinde çalışırken ücretsiz claude planını kullanıyorum. Bu yorum satırlarını claude için yazıyoruz. Hiç yorum satırı olmaması muhtemelen claude için kötü bir şey çünkü neyin ne yaptığını bilmesi için tek tek kodları okuyacak ama yorum satıları çok ayrıntılı olursa da muhtemelen bu da claude için kötü bir şey çünkü çok ayrıntılı yorum satırı çok okuma demek ve çok okuma da limitlerin çabucak bitmesi demek 
+-Eyaletlerde bina inşaa edilirken aynı anda yalnızca 1 bina inşaa edilebilsin, oyuncu birden fazla binanın inşaasına tıklarsa diğer binalar inşaat kuyruğuna girsin.
+-Başlangıçta her ülkenin sadece 1 araştırma slotu olsun. Belli bir zafer puanına ulaşınca diğer araştırma slotları da tek tek açılmaya başlasın. Örneğin oyuncu seçtiği ülkenin başlangıç zafer puanından + 20 puan zaferi daha kazanırsa 2. araştırma slotu açılsın, +50 puan kazanınca 3. araştırma slotu açılsın gibi...
+-Para ve insan gücü gibi oyunun üst menüsündeki kaynaklar anlık olarak hesaplanmasın, bunun yerine 5 saniyede bir hesaplanıp arayüzde güncellensin.
+-Oyunun kodlarında şuanda yorum satırları yok. Oyunun kodlarına gerekli yerlere yorum satırları ekle ama yorum satırı miktarını minimumda tut çünkü bu proje üzerinde çalışırken ücretsiz claude planını kullanıyorum. Bu yorum satırlarını claude için yazıyoruz. Hiç yorum satırı olmaması muhtemelen claude için kötü bir şey çünkü neyin ne yaptığını bilmesi için tek tek kodları okuyacak ama yorum satıları çok ayrıntılı olursa da muhtemelen bu da claude için kötü bir şey çünkü çok ayrıntılı yorum satırı çok okuma demek ve çok okuma da limitlerin çabucak bitmesi demek
 
 -Bu bir grand strategy oyunu ve strateji oyunlarında olmazsa olmaz şey dengedir. Eğer ki oyun denge konusunda iyi değilse eğlenceli de olmaz bu yüzden oyunun denge konusunda ne durumda olduğunu ve olası sorunları tespit et.
 Main problems regarding the game's balance
